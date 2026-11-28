@@ -99,7 +99,7 @@ const RECAP_ORDINAL =
 
 export const GAME_RECAP =
   "(?:r[ée]cap(?:itulatif)?s?|r[ée]sum[ée]s?) (?:de la|du|d['’] ?une?|de) (?:" + RECAP_ORDINAL + ")?(?:game|partie|manche)|" +
-  "(?:recaps?|summary|summaries) of (?:the |a )?(?:" + RECAP_ORDINAL + ")?game|game \\d+ (?:recaps?|summary)|game (?:recaps?|summary) (?:of|for)";
+  "(?:recaps?|summary|summaries) of (?:the |a )?(?:" + RECAP_ORDINAL + ")?game|game (?:n[°o] ?)?[1-5] (?:recaps?|summary)|game (?:recaps?|summary) (?:of|for)";
 
 const GAME_RECAP_PHRASES = phrase(GAME_RECAP);
 

@@ -68,11 +68,18 @@ describe("a game recap is a request, not the player Recap", async () => {
     expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { teamA: "Gen.G", phase: null, game: "last" } } });
   });
 
-  test("a numbered game keeps the final it belongs to", async () => {
-    const q = "Worlds 2024 final game 2 recap";
+  test.each(["Worlds 2024 final game 2 recap", "Worlds 2024 final game n°2 recap"])("%s keeps the final and its game number", async (q) => {
     const route = await routeQuestion(q, (await understandQuestion(db, q, new Date("2026-11-28")))!.result, SCHEMA, COVERAGE);
 
     expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { phase: "final", game: 2 } } });
+  });
+
+  test("a year after last game is not a game number", async () => {
+    const q = "Gen.G last game 2024 recap";
+    const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
+    const route = await routeQuestion(q, { ...entities, teams: [{ mention: "Gen.G", team: "Gen.G", members: ["Gen.G"] }] }, SCHEMA, COVERAGE);
+
+    expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { teamA: "Gen.G", game: "last" } } });
   });
 
   test("a last game without a stage or a recap is not a timeline", async () => {
