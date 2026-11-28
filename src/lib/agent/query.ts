@@ -557,11 +557,13 @@ export function gameNumberOf(question: string): number | null {
   return ORDINALS.find(([re]) => re.test(question))?.[1] ?? null;
 }
 
+const LAST_GAME = word("derni[èe]re (?:game|partie|manche)|last game|final game");
+
 export const phaseOf = (question: string): GamePhase | null => PHASES.find((p) => p.pattern.test(question))?.phase ?? null;
 
 function routeTimeline(question: string, e: Entities): Route | null {
-  const game = gameNumberOf(question);
   const cue = TIMELINE.test(question);
+  const game = gameNumberOf(question) ?? (LAST_GAME.test(question) && (cue || phaseOf(question)) ? "last" : null);
 
   if (!cue && game == null) return null;
 
@@ -1220,7 +1222,7 @@ const TOOL_WORDS: Record<ToolName, RegExp[]> = {
     word("comment|how|joue|plays?|playing|va|doing|niveau|level|actuel(?:le)?s?|current|liste|list|montre|show"),
   ],
   series: [...PHASES.map((p) => p.pattern), SERIES_WORDS, VERSUS, OPPOSE, GAME_WORDS, ...SPLIT_CUES.map((c) => c.pattern)],
-  game_timeline: [TIMELINE, ...GAME_NUMBER, ...ORDINALS.map(([pattern]) => pattern), ...PHASES.map((p) => p.pattern), VERSUS, GAME_WORDS],
+  game_timeline: [TIMELINE, ...GAME_NUMBER, ...ORDINALS.map(([pattern]) => pattern), LAST_GAME, ...PHASES.map((p) => p.pattern), VERSUS, GAME_WORDS],
 };
 
 const fold = (text: string) => text.normalize("NFKD").replace(/\p{Diacritic}/gu, "").toLowerCase();

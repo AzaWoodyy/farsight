@@ -45,11 +45,25 @@ describe("a game recap is a request, not the player Recap", async () => {
     expect(route.kind === "tool" ? route.call.tool : route.kind).not.toBe("game_timeline");
   });
 
-  test("a game the router cannot number is not masked as a recap: Recap stays the player", async () => {
-    const q = "Recap of the last game of the Worlds 2024 final";
+  test.each([
+    "Recap of the last game of the Worlds 2024 final",
+    "Récap de la dernière game de la finale des Worlds 2024",
+    "Recap of the final game of the Worlds 2024 final",
+    "dernière partie de la finale des Worlds 2024",
+  ])("%s → the last game of the series", async (q) => {
+    const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
+    const route = await routeQuestion(q, entities, SCHEMA, COVERAGE);
+
+    expect(entities.players).toEqual([]);
+    expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { league: "World Championship", year: 2024, phase: "final", game: "last" } } });
+    expect("unread" in route ? route.unread : undefined).toBeUndefined();
+  });
+
+  test("a last game without a stage or a recap is not a timeline", async () => {
+    const q = "dernière game de Faker";
     const route = await routeQuestion(q, (await understandQuestion(db, q, new Date("2026-11-28")))!.result, SCHEMA, COVERAGE);
 
-    expect(route).toMatchObject({ kind: "tool", call: { tool: "player_recent_games" } });
+    expect(route.kind === "tool" ? route.call.tool : route.kind).not.toBe("game_timeline");
   });
 
   test.each(["stats de Recap", "Recap aux Worlds", "Recap contre Faker", "Show every game Recap played at Worlds 2024"])("%s keeps the player", async (q) => {

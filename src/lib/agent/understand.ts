@@ -95,7 +95,7 @@ const STAT_WORDS = phrase(
 );
 
 const RECAP_ORDINAL =
-  "(?:premi[èe]re|deuxi[èe]me|seconde?|troisi[èe]me|quatri[èe]me|cinqui[èe]me|first|third|fourth|fifth|[1-5](?:e|ème|eme|er|re|nd|rd|th|st)?) ";
+  "(?:premi[èe]re|deuxi[èe]me|seconde?|troisi[èe]me|quatri[èe]me|cinqui[èe]me|derni[èe]re|first|third|fourth|fifth|last|final|[1-5](?:e|ème|eme|er|re|nd|rd|th|st)?) ";
 
 export const GAME_RECAP =
   "(?:r[ée]cap(?:itulatif)?s?|r[ée]sum[ée]s?) (?:de la|du|d['’] ?une?|de) (?:(?:" + RECAP_ORDINAL + ")?(?:game|partie)|derni[èe]re (?:game|partie) d['’]un bo5)|" +
