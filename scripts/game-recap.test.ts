@@ -22,6 +22,8 @@ describe("a game recap is a request, not the player Recap", async () => {
     "récapitulatif de la partie 5 de la finale des Worlds 2024",
     "résumé de la game 5 de la finale des Worlds 2024",
     "game 5 recap of the Worlds 2024 final",
+    "Recap of the fifth game of the Worlds 2024 final",
+    "Récap de la cinquième game de la finale des Worlds 2024",
   ])("%s", async (q) => {
     const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
 
@@ -35,7 +37,14 @@ describe("a game recap is a request, not the player Recap", async () => {
     expect("unread" in route ? route.unread : undefined).toBeUndefined();
   });
 
-  test.each(["stats de Recap", "Recap aux Worlds", "Recap contre Faker"])("%s keeps the player", async (q) => {
+  test("a match recap without a game number is not read as one game", async () => {
+    const q = "Résumé du match de la finale des Worlds 2024";
+    const route = await routeQuestion(q, (await understandQuestion(db, q, new Date("2026-11-28")))!.result, SCHEMA, COVERAGE);
+
+    expect(route.kind === "tool" ? route.call.tool : route.kind).not.toBe("game_timeline");
+  });
+
+  test.each(["stats de Recap", "Recap aux Worlds", "Recap contre Faker", "Show every game Recap played at Worlds 2024"])("%s keeps the player", async (q) => {
     expect((await understandQuestion(db, q, new Date("2026-11-28")))!.result.players.map((p) => p.player)).toContain("Recap");
   });
 });

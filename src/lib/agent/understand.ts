@@ -95,7 +95,8 @@ const STAT_WORDS = phrase(
 );
 
 export const GAME_RECAP =
-  "(?:r[ée]cap(?:itulatif)?s?|r[ée]sum[ée]s?) (?:de la|du|d['’] ?une?|de) (?:game|partie|match)|(?:recaps?|summary|summaries) of (?:the |a )?(?:game|match)|(?:game|match)(?: \\d+)? (?:recaps?|summary)";
+  "(?:r[ée]cap(?:itulatif)?s?|r[ée]sum[ée]s?) (?:de la|du|d['’] ?une?|de) (?:[\\p{L}\\d]+ )?(?:game|partie)|" +
+  "(?:recaps?|summary|summaries) of (?:the |a )?(?:[\\p{L}\\d]+ )?game|game \\d+ (?:recaps?|summary)|game (?:recaps?|summary) (?:of|for)";
 
 const GAME_RECAP_PHRASES = phrase(GAME_RECAP);
 
