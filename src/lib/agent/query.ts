@@ -557,7 +557,7 @@ export function gameNumberOf(question: string): number | null {
   return ORDINALS.find(([re]) => re.test(question))?.[1] ?? null;
 }
 
-const LAST_GAME = word("derni[èe]re (?:game|partie|manche)(?: d['’]un bo ?5)?|last game|final game");
+const LAST_GAME = word("derni[èe]re (?:game|partie|manche)(?: d['’]un bo ?5)?|(?:last|final) game(?!\\s*\\d)");
 
 export const phaseOf = (question: string): GamePhase | null => PHASES.find((p) => p.pattern.test(question))?.phase ?? null;
 

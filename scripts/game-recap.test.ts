@@ -68,6 +68,13 @@ describe("a game recap is a request, not the player Recap", async () => {
     expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { teamA: "Gen.G", phase: null, game: "last" } } });
   });
 
+  test("a numbered game keeps the final it belongs to", async () => {
+    const q = "Worlds 2024 final game 2 recap";
+    const route = await routeQuestion(q, (await understandQuestion(db, q, new Date("2026-11-28")))!.result, SCHEMA, COVERAGE);
+
+    expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { phase: "final", game: 2 } } });
+  });
+
   test("a last game without a stage or a recap is not a timeline", async () => {
     const q = "dernière game de Faker";
     const route = await routeQuestion(q, (await understandQuestion(db, q, new Date("2026-11-28")))!.result, SCHEMA, COVERAGE);
