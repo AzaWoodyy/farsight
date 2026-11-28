@@ -75,9 +75,9 @@ describe("a game recap is a request, not the player Recap", async () => {
   });
 
   test("a year after last game is not a game number", async () => {
-    const q = "Gen.G last game 2024 recap";
+    const q = "Gen.G last game 2024 timeline";
     const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
-    const route = await routeQuestion(q, { ...entities, teams: [{ mention: "Gen.G", team: "Gen.G", members: ["Gen.G"] }] }, SCHEMA, COVERAGE);
+    const route = await routeQuestion(q, { ...entities, players: [], teams: [{ mention: "Gen.G", team: "Gen.G", members: ["Gen.G"] }] }, SCHEMA, COVERAGE);
 
     expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { teamA: "Gen.G", game: "last" } } });
   });
