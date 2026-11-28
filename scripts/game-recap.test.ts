@@ -1,0 +1,41 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { routeQuestion } from "../src/lib/agent/query";
+import { understandQuestion } from "../src/lib/agent/understand";
+import { testDb } from "./fixtures/test-db";
+
+const SCHEMA = { v_games: ["game_id", "game_n"] };
+const COVERAGE = { league: () => ({ games: 100, ingame: 100 }), player: () => ({ games: 100, ingame: 100 }), team: () => ({ games: 100, ingame: 100 }) };
+
+describe("a game recap is a request, not the player Recap", async () => {
+  const db = await testDb();
+
+  await db.exec(`
+    INSERT INTO players(id,page) VALUES (1,'Recap'),(2,'Faker');
+    INSERT INTO player_aliases VALUES ('recap','Recap',1),('faker','Faker',2);
+  `);
+
+  afterAll(() => db.close());
+
+  test.each([
+    "Récap de la game 5 de la finale des Worlds 2024",
+    "Recap of game 5 of the Worlds 2024 final",
+    "récapitulatif de la partie 5 de la finale des Worlds 2024",
+    "résumé de la game 5 de la finale des Worlds 2024",
+    "game 5 recap of the Worlds 2024 final",
+  ])("%s", async (q) => {
+    const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
+
+    expect(entities.players).toEqual([]);
+    const route = await routeQuestion(q, entities, SCHEMA, COVERAGE);
+
+    expect(route).toMatchObject({
+      kind: "tool",
+      call: { tool: "game_timeline", input: { league: "World Championship", year: 2024, phase: "final", game: 5 } },
+    });
+    expect("unread" in route ? route.unread : undefined).toBeUndefined();
+  });
+
+  test.each(["stats de Recap", "Recap aux Worlds", "Recap contre Faker"])("%s keeps the player", async (q) => {
+    expect((await understandQuestion(db, q, new Date("2026-11-28")))!.result.players.map((p) => p.player)).toContain("Recap");
+  });
+});

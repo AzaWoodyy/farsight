@@ -94,8 +94,13 @@ const STAT_WORDS = phrase(
     "tourelles?|towers?|pentakills?|quadrakills?|win ?rate|keystone|runes?",
 );
 
+export const GAME_RECAP =
+  "(?:r[ée]cap(?:itulatif)?s?|r[ée]sum[ée]s?) (?:de la|du|d['’] ?une?|de) (?:game|partie|match)|(?:recaps?|summary|summaries) of (?:the |a )?(?:game|match)|(?:game|match)(?: \\d+)? (?:recaps?|summary)";
+
+const GAME_RECAP_PHRASES = phrase(GAME_RECAP);
+
 function maskTerms(question: string): string {
-  return [SUPERLATIVE_PHRASES, TERM_PHRASES, ROLE_PHRASES, ...RELATIVE_YEARS.map((r) => r.pattern)].reduce(blank, question);
+  return [SUPERLATIVE_PHRASES, TERM_PHRASES, GAME_RECAP_PHRASES, ROLE_PHRASES, ...RELATIVE_YEARS.map((r) => r.pattern)].reduce(blank, question);
 }
 
 function onlyInTerms(question: string, mention: string): boolean {
