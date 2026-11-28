@@ -535,7 +535,7 @@ const ORDINALS: [RegExp, number][] = [
   [word("deuxi[èe]me (?:game|partie|manche)|seconde (?:game|partie|manche)|second game"), 2],
   [word("troisi[èe]me (?:game|partie|manche)|third game"), 3],
   [word("quatri[èe]me (?:game|partie|manche)|fourth game"), 4],
-  [word("cinqui[èe]me (?:game|partie|manche)|fifth game|derni[èe]re (?:game|partie|manche) d'un bo5"), 5],
+  [word("cinqui[èe]me (?:game|partie|manche)|fifth game"), 5],
 ];
 
 const PHASES: { phase: GamePhase; pattern: RegExp }[] = [
@@ -557,13 +557,14 @@ export function gameNumberOf(question: string): number | null {
   return ORDINALS.find(([re]) => re.test(question))?.[1] ?? null;
 }
 
-const LAST_GAME = word("derni[èe]re (?:game|partie|manche)|last game|final game");
+const LAST_GAME = word("derni[èe]re (?:game|partie|manche)(?: d['’]un bo ?5)?|last game|final game");
 
 export const phaseOf = (question: string): GamePhase | null => PHASES.find((p) => p.pattern.test(question))?.phase ?? null;
 
 function routeTimeline(question: string, e: Entities): Route | null {
   const cue = TIMELINE.test(question);
-  const game = gameNumberOf(question) ?? (LAST_GAME.test(question) && (cue || phaseOf(question)) ? "last" : null);
+  const phase = phaseOf(question.replace(new RegExp(LAST_GAME.source, "giu"), " "));
+  const game = gameNumberOf(question) ?? (LAST_GAME.test(question) && (cue || phase) ? "last" : null);
 
   if (!cue && game == null) return null;
 
@@ -577,7 +578,7 @@ function routeTimeline(question: string, e: Entities): Route | null {
     kind: "tool",
     call: {
       tool: "game_timeline",
-      input: { teamA: e.teams[0]?.team ?? null, teamB: e.teams[1]?.team ?? null, league: e.league, year, phase: phaseOf(question), game },
+      input: { teamA: e.teams[0]?.team ?? null, teamB: e.teams[1]?.team ?? null, league: e.league, year, phase, game },
     },
     confidence: 0.9,
     reason: cue ? msg().route.gameTimeline : msg().route.gameByNumber,

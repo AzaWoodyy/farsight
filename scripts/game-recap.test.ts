@@ -24,7 +24,6 @@ describe("a game recap is a request, not the player Recap", async () => {
     "game 5 recap of the Worlds 2024 final",
     "Recap of the fifth game of the Worlds 2024 final",
     "Récap de la cinquième game de la finale des Worlds 2024",
-    "Récap de la dernière game d'un BO5 en finale des Worlds 2024",
   ])("%s", async (q) => {
     const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
 
@@ -50,6 +49,8 @@ describe("a game recap is a request, not the player Recap", async () => {
     "Récap de la dernière game de la finale des Worlds 2024",
     "Recap of the final game of the Worlds 2024 final",
     "dernière partie de la finale des Worlds 2024",
+    "Récap de la dernière manche de la finale des Worlds 2024",
+    "Récap de la dernière game d'un BO5 en finale des Worlds 2024",
   ])("%s → the last game of the series", async (q) => {
     const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
     const route = await routeQuestion(q, entities, SCHEMA, COVERAGE);
@@ -57,6 +58,14 @@ describe("a game recap is a request, not the player Recap", async () => {
     expect(entities.players).toEqual([]);
     expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { league: "World Championship", year: 2024, phase: "final", game: "last" } } });
     expect("unread" in route ? route.unread : undefined).toBeUndefined();
+  });
+
+  test("the final game of a team is its last game, not one of a final", async () => {
+    const q = "Recap of the final game of Gen.G at Worlds 2024";
+    const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
+    const route = await routeQuestion(q, { ...entities, players: [], teams: [{ mention: "Gen.G", team: "Gen.G", members: ["Gen.G"] }] }, SCHEMA, COVERAGE);
+
+    expect(route).toMatchObject({ kind: "tool", call: { tool: "game_timeline", input: { teamA: "Gen.G", phase: null, game: "last" } } });
   });
 
   test("a last game without a stage or a recap is not a timeline", async () => {
