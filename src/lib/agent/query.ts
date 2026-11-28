@@ -32,7 +32,7 @@ import {
 import { detectMetric, DRAGON_ELEMENT, isDragonCue, isSnapshot, type MetricCue, type Minute, MINUTE, MINUTES } from "./metrics";
 import { ROLE_CUES as ROLES, roleOf, TEAM_ROLE_CUES, teamRoleOf } from "./roles";
 import type { Entities, QueryPlan, ToolName } from "./types";
-import { CHAMPION_POOL, LOL_DOMAIN, maskUnderstood, resolveTeam, SPLIT_CUES } from "./understand";
+import { CHAMPION_POOL, GAME_RECAP, LOL_DOMAIN, maskUnderstood, resolveTeam, SPLIT_CUES } from "./understand";
 
 const word = (body: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${body})(?![\\p{L}\\p{N}])`, "iu");
 
@@ -521,7 +521,8 @@ async function routeIngame(question: string, e: Entities, cue: MetricCue, covera
 const TIMELINE = word(
   "timelines?|chronologie|d[ée]roul[ée](?:ment)?|minute par minute|minute by minute|courbes? d'or|courbes? de l'or|courbes? de gold|" +
     "graphiques? d'or|gold (?:graph|curve|chart)s?|[ée]volution de l'or|[ée]cart d'or (?:par minute|minute par minute|au fil)|" +
-    "comment s'est (?:pass[ée]e?|d[ée]roul[ée]e?)|how did (?:the )?(?:game|match)|r[ée]sum[ée] de la (?:game|partie)",
+    "comment s'est (?:pass[ée]e?|d[ée]roul[ée]e?)|how did (?:the )?(?:game|match)|" +
+    GAME_RECAP,
 );
 
 const GAME_NUMBER = [
