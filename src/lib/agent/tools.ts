@@ -369,7 +369,10 @@ export const GameTimelineInput = z.object({
   league: League.nullable(),
   year: Year.describe("Season of the game, null when not given"),
   phase: z.enum(GAME_PHASES).nullable().describe("Stage of the series (final, semifinal...), null when not given"),
-  game: z.number().int().min(1).max(5).nullable().describe("Game number in the series (\"game 3\" = 3), null when not given"),
+  game: z
+    .union([z.number().int().min(1).max(5), z.literal("last")])
+    .nullable()
+    .describe("Game number in the series (\"game 3\" = 3), \"last\" for the last game played in the series, null when not given"),
 });
 
 export type GameTimelineInput = z.infer<typeof GameTimelineInput>;
@@ -4245,7 +4248,7 @@ ORDER BY g.played_at DESC NULLS LAST, g.game_n NULLS FIRST`,
       );
 
     const gameNumbers = games.flatMap((g) => (g.game_n == null ? [] : [g.game_n]));
-    const pick = input.game == null ? first : games.find((g) => g.game_n === input.game);
+    const pick = input.game == null ? first : input.game === "last" ? games.at(-1) : games.find((g) => g.game_n === input.game);
     const vs = `${displayTeam(first.blue_team ?? "?")} – ${displayTeam(first.red_team ?? "?")}`;
 
     const followUpsFor = (except: number | null) =>

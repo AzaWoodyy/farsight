@@ -194,3 +194,19 @@ test("a photo URL follows MediaWiki's md5 layout on Fandom's CDN", () => {
     "https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/1/19/Faker_Summer_2016.png/revision/latest/scale-to-width-down/200",
   );
 });
+
+test("the last game of a series is its highest game number", async () => {
+  const db = await testDb();
+
+  try {
+    await seed(db);
+    await db.exec(`INSERT INTO games(id,tournament_id,tab,match_n,game_n,blue_team_id,red_team_id,winner_side,length_s,played_at) VALUES (5,1,'Finals',1,4,2,1,1,1700,0);`);
+    const tool = await bindTool(db, { tool: "game_timeline", input: { teamA: "T1", teamB: "Bilibili Gaming", league: "World Championship", year: 2024, phase: "final", game: "last" } });
+    const out = await tool.format(db, (await db.query(tool.sql, tool.params)));
+
+    expect(out.scoreboard?.label).toBe("Worlds 2024 · finale · game 5");
+    expect(out.notes ?? []).toEqual([]);
+  } finally {
+    await db.close();
+  }
+});
