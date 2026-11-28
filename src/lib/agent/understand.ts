@@ -94,9 +94,12 @@ const STAT_WORDS = phrase(
     "tourelles?|towers?|pentakills?|quadrakills?|win ?rate|keystone|runes?",
 );
 
+const RECAP_ORDINAL =
+  "(?:premi[èe]re|deuxi[èe]me|seconde?|troisi[èe]me|quatri[èe]me|cinqui[èe]me|first|third|fourth|fifth|[1-5](?:e|ème|eme|er|re|nd|rd|th|st)?) ";
+
 export const GAME_RECAP =
-  "(?:r[ée]cap(?:itulatif)?s?|r[ée]sum[ée]s?) (?:de la|du|d['’] ?une?|de) (?:[\\p{L}\\d]+ )?(?:game|partie)|" +
-  "(?:recaps?|summary|summaries) of (?:the |a )?(?:[\\p{L}\\d]+ )?game|game \\d+ (?:recaps?|summary)|game (?:recaps?|summary) (?:of|for)";
+  "(?:r[ée]cap(?:itulatif)?s?|r[ée]sum[ée]s?) (?:de la|du|d['’] ?une?|de) (?:" + RECAP_ORDINAL + ")?(?:game|partie)|" +
+  "(?:recaps?|summary|summaries) of (?:the |a )?(?:" + RECAP_ORDINAL + ")?game|game \\d+ (?:recaps?|summary)|game (?:recaps?|summary) (?:of|for)";
 
 const GAME_RECAP_PHRASES = phrase(GAME_RECAP);
 

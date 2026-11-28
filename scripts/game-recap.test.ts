@@ -44,6 +44,13 @@ describe("a game recap is a request, not the player Recap", async () => {
     expect(route.kind === "tool" ? route.call.tool : route.kind).not.toBe("game_timeline");
   });
 
+  test("a game the router cannot number is not masked as a recap", async () => {
+    const q = "Recap of the last game of the Worlds 2024 final";
+    const route = await routeQuestion(q, (await understandQuestion(db, q, new Date("2026-11-28")))!.result, SCHEMA, COVERAGE);
+
+    expect(route.kind === "tool" && route.call.tool === "game_timeline" && route.call.input.game == null).toBe(false);
+  });
+
   test.each(["stats de Recap", "Recap aux Worlds", "Recap contre Faker", "Show every game Recap played at Worlds 2024"])("%s keeps the player", async (q) => {
     expect((await understandQuestion(db, q, new Date("2026-11-28")))!.result.players.map((p) => p.player)).toContain("Recap");
   });
