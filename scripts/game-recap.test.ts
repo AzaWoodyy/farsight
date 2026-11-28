@@ -24,6 +24,7 @@ describe("a game recap is a request, not the player Recap", async () => {
     "game 5 recap of the Worlds 2024 final",
     "Recap of the fifth game of the Worlds 2024 final",
     "Récap de la cinquième game de la finale des Worlds 2024",
+    "Récap de la dernière game d'un BO5 en finale des Worlds 2024",
   ])("%s", async (q) => {
     const entities = (await understandQuestion(db, q, new Date("2026-11-28")))!.result;
 
@@ -44,11 +45,11 @@ describe("a game recap is a request, not the player Recap", async () => {
     expect(route.kind === "tool" ? route.call.tool : route.kind).not.toBe("game_timeline");
   });
 
-  test("a game the router cannot number is not masked as a recap", async () => {
+  test("a game the router cannot number is not masked as a recap: Recap stays the player", async () => {
     const q = "Recap of the last game of the Worlds 2024 final";
     const route = await routeQuestion(q, (await understandQuestion(db, q, new Date("2026-11-28")))!.result, SCHEMA, COVERAGE);
 
-    expect(route.kind === "tool" && route.call.tool === "game_timeline" && route.call.input.game == null).toBe(false);
+    expect(route).toMatchObject({ kind: "tool", call: { tool: "player_recent_games" } });
   });
 
   test.each(["stats de Recap", "Recap aux Worlds", "Recap contre Faker", "Show every game Recap played at Worlds 2024"])("%s keeps the player", async (q) => {
