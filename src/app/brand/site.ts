@@ -1,4 +1,4 @@
-export const SITE = { name: "Farsight", url: "https://askfarsight.com" } as const;
+export const SITE = { name: "Farsight", url: "https://askfarsight.com", repo: "https://github.com/AzaWoodyy/farsight" } as const;
 
 export const absoluteUrl = (path: string) => (path === "/" ? SITE.url : `${SITE.url}${path}`);
 

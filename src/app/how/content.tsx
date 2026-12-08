@@ -4,13 +4,13 @@ import { MAX_ROWS } from "@/lib/agent/guard";
 import { SQL_TIMEOUT_MS } from "@/lib/db/generated-query";
 import { YEAR_MIN } from "@/lib/domain/years";
 import { type ContentSection, Ext } from "../content-page";
+import { SITE } from "../brand/site";
 import { type Locale, PATHS } from "../i18n/locales";
 import { CC_BY_SA_URL, TEXT_LINK } from "../site-footer";
 import type { Facts } from "./facts";
 
 const AUTHOR_URL = "https://www.enzoneault.dev";
-const REPO_URL = "https://github.com/AzaWoodyy/farsight";
-const RELEASES_URL = `${REPO_URL}/releases`;
+const RELEASES_URL = `${SITE.repo}/releases`;
 const LEAGUEPEDIA_URL = "https://lol.fandom.com";
 const DDRAGON_URL = "https://developer.riotgames.com/docs/lol#data-dragon";
 const OPENROUTER_URL = "https://openrouter.ai";
@@ -118,13 +118,14 @@ function fr(facts: Facts): How {
         body: (
           <>
             <p>
-              Farsight répond à des questions sur l&apos;esport League of Legends. Tu écris « Résultats de Chovy à tous
+              Farsight (askfarsight.com) répond à des questions sur l&apos;esport League of Legends. Tu écris « Résultats de Chovy à tous
               les Worlds » sur <In href={PATHS.home.fr}>la page d&apos;accueil</In>, il cherche dans une base de matchs
               professionnels et te rend un tableau, une phrase de résumé et les pages d&apos;où viennent les chiffres.
             </p>
             <p>
               C&apos;est un projet personnel d&apos;<Ext href={AUTHOR_URL}>Enzo Neault</Ext>, gratuit et sans publicité.
-              Le code est public, sous licence MIT : <Ext href={REPO_URL}>dépôt GitHub de Farsight</Ext>.
+              Son nom vient de la relique Altération divinatoire (Farsight Alteration) du jeu, mais ce n&apos;est ni un
+              objet ni un outil en jeu. Le code est public, sous licence MIT : <Ext href={SITE.repo}>dépôt GitHub de Farsight</Ext>.
             </p>
             <p>
               Le principe : les chiffres sortent d&apos;une requête sur la base, jamais de la mémoire d&apos;un modèle
@@ -358,13 +359,14 @@ function en(facts: Facts): How {
         body: (
           <>
             <p>
-              Farsight answers questions about League of Legends esports. You type “Chovy&apos;s results at every
+              Farsight (askfarsight.com) answers questions about League of Legends esports. You type “Chovy&apos;s results at every
               Worlds” on <In href={PATHS.home.en}>the home page</In>; it searches a database of professional matches and
               gives you back a table, a one-sentence summary and the pages the figures come from.
             </p>
             <p>
-              It is a personal project by <Ext href={AUTHOR_URL}>Enzo Neault</Ext>, free and without advertising. The
-              code is public, under the MIT license: <Ext href={REPO_URL}>Farsight&apos;s GitHub repository</Ext>.
+              It is a personal project by <Ext href={AUTHOR_URL}>Enzo Neault</Ext>, free and without advertising. Its
+              name comes from the game&apos;s Farsight Alteration trinket, but it isn&apos;t an in-game item or tool. The
+              code is public, under the MIT license: <Ext href={SITE.repo}>Farsight&apos;s GitHub repository</Ext>.
             </p>
             <p>
               The idea behind it: figures come out of a query on the database, never out of a language model&apos;s
