@@ -123,8 +123,9 @@ function fr(facts: Facts): How {
               professionnels et te rend un tableau, une phrase de résumé et les pages d&apos;où viennent les chiffres.
             </p>
             <p>
-              C&apos;est un projet personnel d&apos;<Ext href={AUTHOR_URL}>Enzo Neault</Ext>, gratuit et sans publicité,
-              sans lien avec la relique Altération divinatoire (Farsight Alteration) du jeu. Le code est public, sous licence MIT : <Ext href={SITE.repo}>dépôt GitHub de Farsight</Ext>.
+              C&apos;est un projet personnel d&apos;<Ext href={AUTHOR_URL}>Enzo Neault</Ext>, gratuit et sans publicité.
+              Son nom vient de la relique Altération divinatoire (Farsight Alteration) du jeu, mais ce n&apos;est ni un
+              objet ni un outil en jeu. Le code est public, sous licence MIT : <Ext href={SITE.repo}>dépôt GitHub de Farsight</Ext>.
             </p>
             <p>
               Le principe : les chiffres sortent d&apos;une requête sur la base, jamais de la mémoire d&apos;un modèle
@@ -363,8 +364,9 @@ function en(facts: Facts): How {
               gives you back a table, a one-sentence summary and the pages the figures come from.
             </p>
             <p>
-              It is a personal project by <Ext href={AUTHOR_URL}>Enzo Neault</Ext>, free and without advertising, and
-              unrelated to the game&apos;s Farsight Alteration trinket. The code is public, under the MIT license: <Ext href={SITE.repo}>Farsight&apos;s GitHub repository</Ext>.
+              It is a personal project by <Ext href={AUTHOR_URL}>Enzo Neault</Ext>, free and without advertising. Its
+              name comes from the game&apos;s Farsight Alteration trinket, but it isn&apos;t an in-game item or tool. The
+              code is public, under the MIT license: <Ext href={SITE.repo}>Farsight&apos;s GitHub repository</Ext>.
             </p>
             <p>
               The idea behind it: figures come out of a query on the database, never out of a language model&apos;s
