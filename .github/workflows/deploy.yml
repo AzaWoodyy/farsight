@@ -83,3 +83,10 @@ jobs:
         run: |
           curl --fail --silent --show-error --location --output /dev/null \
             --retry 5 --retry-delay 10 --retry-all-errors --max-time 30 "$SITE_URL/"
+
+      # Bing, and the engines that answer from its index, learn of the deployed pages without waiting for a crawl.
+      # A refusal leaves the deployment as it is.
+      - name: Submit the sitemap to IndexNow
+        if: steps.current.outputs.deploy == 'true'
+        continue-on-error: true
+        run: bun run indexnow

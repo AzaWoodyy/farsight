@@ -94,6 +94,13 @@ vérifie que `https://askfarsight.com/` répond 200. La question Chovy n'est pas
 posée au domaine : `POST /api/ask` est derrière BotID, qui refuse un client sans
 navigateur. Elle est posée à Neon par « Postgres update ».
 
+Enfin, `bun run indexnow` envoie à IndexNow (`api.indexnow.org`, relayé à Bing,
+Yandex, Seznam, Naver) toutes les pages de `sitemap.xml`. La clé est publique par
+construction : `INDEXNOW_KEY` (`src/app/brand/site.ts`) et le fichier
+`public/<clé>.txt` qui la prouve, vérifié par le script avant l'envoi. Le site n'a
+que quelques pages, toutes soumises à chaque déploiement : un refus d'IndexNow
+s'affiche dans le job sans le faire échouer.
+
 Un seul déploiement à la fois (groupe `deploy-production`). Les déploiements
 de preview restent manuels (`vercel deploy`).
 
@@ -679,9 +686,12 @@ script répond 404 et rien n'est compté, sans autre effet pour le visiteur.
 `src/app/analytics.tsx` monte le composant de `@vercel/analytics`, en production
 seulement. Le script est servi par le même domaine (la CSP reste en `'self'`),
 injecté en `defer` après l'hydratation. Il ne pose aucun cookie et n'envoie que
-des pages vues : l'URL réduite au chemin (`beforeSend` retire la query string et
-le hash), le référent et l'appareil. Aucun événement personnalisé, donc jamais
-le texte d'une question, qui ne passe que dans le corps de `POST /api/ask`.
+des pages vues : l'URL réduite au chemin et aux paramètres `utm_source`,
+`utm_medium` et `utm_campaign` (ChatGPT ajoute par exemple
+`utm_source=chatgpt.com` aux liens qu'il cite), le référent et l'appareil.
+`beforeSend` retire tout le reste de la query string, dont la question `q` d'un
+lien de réponse, et le hash. Aucun événement personnalisé : le texte d'une
+question n'arrive jamais dans Web Analytics.
 
 ### 6. Speed Insights
 
@@ -713,6 +723,21 @@ production déployée :
 4. Quelques jours plus tard, rapport **Pages** : les nouvelles adresses doivent
    être « Indexées », chacune avec son canonical et sa version dans l'autre
    langue reconnue. L'indexation reste la décision de Google.
+
+### 7 bis. Bing Webmaster Tools
+
+Copilot répond depuis l'index de Bing, et la recherche de ChatGPT s'en sert
+aussi. Une fois, sur <https://www.bing.com/webmasters> : **Importer depuis
+Google Search Console** (la propriété et le sitemap viennent avec, sans fichier
+ni balise de vérification). Ensuite, IndexNow (« Déploiement automatique »)
+annonce les pages à chaque déploiement, et le rapport **IndexNow** de Bing liste
+ce qu'il a reçu.
+
+Les visites venues des assistants se lisent dans **Analytics** → **Referrers**
+(`chatgpt.com`, `perplexity.ai`, `gemini.google.com`, `copilot.microsoft.com`)
+et, quand le plan affiche ce panneau, → **UTM Parameters**
+(`utm_source=chatgpt.com`) ; l'API de Web Analytics les groupe aussi par
+`utmSource`.
 
 ### 8. Conversation (`/chat`)
 

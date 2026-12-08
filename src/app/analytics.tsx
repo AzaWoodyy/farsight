@@ -2,11 +2,16 @@
 
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
+import { pathAndCampaign } from "./analytics-url";
 
 function pathOnly<Event extends { url: string }>(event: Event): Event {
   const url = new URL(event.url);
 
   return { ...event, url: `${url.origin}${url.pathname}` };
+}
+
+function withCampaign<Event extends { url: string }>(event: Event): Event {
+  return { ...event, url: pathAndCampaign(event.url) };
 }
 
 export function SiteAnalytics() {
@@ -20,7 +25,7 @@ export function SiteAnalytics() {
 
   return (
     <>
-      <Analytics beforeSend={pathOnly} {...served} />
+      <Analytics beforeSend={withCampaign} {...served} />
       <SpeedInsights beforeSend={pathOnly} {...served} />
     </>
   );
