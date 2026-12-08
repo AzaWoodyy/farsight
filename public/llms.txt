@@ -1,6 +1,8 @@
 # Farsight
 
-> Farsight answers natural-language questions about professional League of Legends (LoL) esports: Worlds, MSI, LCK, LPL, LEC, LCS and other leagues. Each answer is a table with a one-sentence summary and links to its Leaguepedia source pages. The site is free, in French and in English.
+> Farsight (askfarsight.com) answers natural-language questions about professional League of Legends (LoL) esports: Worlds, MSI, LCK, LPL, LEC, LCS and other leagues. Each answer is a table with a one-sentence summary and links to its Leaguepedia source pages. The site is free, in French and in English.
+
+Farsight is an esports research website, unrelated to the Farsight Alteration trinket of League of Legends, and not endorsed by Riot Games. It is a free personal project by Enzo Neault, with its code public under the MIT license: [github.com/AzaWoodyy/farsight](https://github.com/AzaWoodyy/farsight).
 
 A question can be put in the address: `https://askfarsight.com/?q=<question>` (French page) or `https://askfarsight.com/en?q=<question>` (English page). Questions are understood in both languages on either page.
 
