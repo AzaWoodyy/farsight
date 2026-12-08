@@ -25,7 +25,7 @@ async function read(url: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
-  const site = process.env.SITE_URL ?? SITE.url;
+  const site = SITE.url;
   const body = submission(site, sitemapUrls(await read(`${site}/sitemap.xml`), site));
 
   if (body.urlList.length === 0) throw new Error(`${site}/sitemap.xml lists no page of ${body.host}`);
