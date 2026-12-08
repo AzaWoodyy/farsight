@@ -686,10 +686,12 @@ script répond 404 et rien n'est compté, sans autre effet pour le visiteur.
 `src/app/analytics.tsx` monte le composant de `@vercel/analytics`, en production
 seulement. Le script est servi par le même domaine (la CSP reste en `'self'`),
 injecté en `defer` après l'hydratation. Il ne pose aucun cookie et n'envoie que
-des pages vues : l'URL réduite au chemin (`beforeSend` retire la query string et
-le hash, sauf `utm_source`, `utm_medium` et `utm_campaign`, que ChatGPT ajoute
-aux liens qu'il cite), le référent et l'appareil. Aucun événement personnalisé, donc jamais
-le texte d'une question, qui ne passe que dans le corps de `POST /api/ask`.
+des pages vues : l'URL réduite au chemin et aux paramètres `utm_source`,
+`utm_medium` et `utm_campaign` (ChatGPT ajoute par exemple
+`utm_source=chatgpt.com` aux liens qu'il cite), le référent et l'appareil.
+`beforeSend` retire tout le reste de la query string, dont la question `q` d'un
+lien de réponse, et le hash. Aucun événement personnalisé : le texte d'une
+question n'arrive jamais dans Web Analytics.
 
 ### 6. Speed Insights
 
