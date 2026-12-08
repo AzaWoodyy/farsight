@@ -1,5 +1,7 @@
 export const SITE = { name: "Farsight", url: "https://askfarsight.com" } as const;
 
+export const INDEXNOW_KEY = "563cb08c70a6d425971e43f6e33a044f";
+
 export const absoluteUrl = (path: string) => (path === "/" ? SITE.url : `${SITE.url}${path}`);
 
 export const PALETTE = {

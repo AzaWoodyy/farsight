@@ -18,6 +18,7 @@
     "db:migrate": "bun scripts/db/migrate.ts",
     "size": "bun scripts/size.ts",
     "pages:check": "bun scripts/pages-without-db.ts",
+    "indexnow": "bun scripts/indexnow.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "ask": "bun scripts/ask.ts",
     "lab:build": "bun scripts/lab/build.ts",
