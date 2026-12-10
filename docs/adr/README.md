@@ -27,6 +27,7 @@ One file per decision area, numbered in the order they were written down. The co
 - [Rune pages are stored only when complete, and a rune's tree is voted](0021-rune-pages-and-trees.md)
 - [Rune names from Riot ids for games without a scoreboard rune page](0022-rune-names-from-riot-ids.md)
 - [Paths chosen at runtime and what a store may log](0023-runtime-paths-and-stores.md)
+- [The ingestion is written with Effect; nothing a function or a page imports is](0127-effect-in-ingestion.md)
 
 ## Database and generated SQL
 

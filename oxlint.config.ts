@@ -42,4 +42,24 @@ export default defineConfig({
     "anti-slop/require-safety-comment-for-type-assertion": "error",
     "farsight/no-comments": "error",
   },
+  overrides: [
+    {
+      files: ["src/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              { group: ["effect", "effect/**"], message: "Effect is for the ingestion only: code a Vercel function or a page imports must not load it (docs/adr/0127-effect-in-ingestion.md)." },
+              {
+                group: ["**/sources/leaguepedia", "./leaguepedia"],
+                message: "The Leaguepedia client is ingestion code written with Effect; a page address comes from sources/wiki-url (docs/adr/0127-effect-in-ingestion.md).",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    { files: ["src/lib/sources/leaguepedia.ts"], rules: { "no-restricted-imports": "off" } },
+  ],
 });
