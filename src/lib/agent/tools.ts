@@ -11,7 +11,7 @@ import { type StaticToolCall, tool } from "ai";
 import { z } from "zod";
 import { type Db, selectAll, selectOne, type SqlRow } from "../db";
 import { DDRAGON_BASE } from "../sources/ddragon";
-import { wikiUrl } from "../sources/leaguepedia";
+import { wikiUrl } from "../sources/wiki-url";
 import { clock, type EventDetail, type ParsedTimeline, type RiotTeam, type TowerTier } from "../sources/timeline";
 import { loadTimeline } from "../storage/timelines";
 import { MAX_ROWS } from "./guard";

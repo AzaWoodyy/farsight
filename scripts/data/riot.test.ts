@@ -5,9 +5,15 @@ import { join } from "node:path";
 import { zstdDecompressSync } from "node:zlib";
 import { RAW_GAME_CONTENT_TYPE, encodeRawGame, rawGameKey } from "../../src/lib/sources/riot";
 import { FsStore, type ObjectStore, R2Store } from "../../src/lib/storage";
+import { type World, inWorld } from "../fixtures/ingestion";
 import { riotGame as game, riotRow as row } from "../fixtures/riot-games";
 import { DERIVE_VERSION, IngameLine, summarizeGame } from "./ingame";
-import { SUMMARIES_KEY, fetchRiotGames, loadIngame, pullSummaries, pushSummaries, summaryState } from "./riot";
+import * as riot from "./riot";
+import { type PulledSummaries, type RiotFetchOptions, type RiotGameRow, SUMMARIES_KEY, loadIngame, summaryState } from "./riot";
+
+const fetchRiotGames = (rows: RiotGameRow[], { fetchPages, ...opts }: RiotFetchOptions & Pick<World, "fetchPages">) => inWorld(riot.fetchRiotGames(rows, opts), { fetchPages });
+const pullSummaries = (remote: ObjectStore, file?: string) => inWorld(riot.pullSummaries(remote, file));
+const pushSummaries = (remote: ObjectStore, pulled: PulledSummaries | null, file?: string) => inWorld(riot.pushSummaries(remote, pulled, file));
 
 function fakeR2(objects: Map<string, Uint8Array>) {
   const requests: string[] = [];

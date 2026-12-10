@@ -7,7 +7,7 @@ import { CHAMPION_COLUMN } from "../champions";
 import { generateText } from "ai";
 import { z } from "zod";
 import { type Db, openDb, readSchema, selectAll, type SqlRow } from "../db";
-import { wikiUrl } from "../sources/leaguepedia";
+import { wikiUrl } from "../sources/wiki-url";
 import { type DecideOutcome, type Decider, decide, describeAttempts } from "./decide";
 import { ALLOWED_OBJECTS, guardQuery, VIEWS } from "./guard";
 import { getLlm, LLM_CALL, llmStatus, llmSignal, requestAborted, withLlmSignal, withoutLlm } from "./llm";

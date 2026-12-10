@@ -61,6 +61,7 @@
     "@types/pg-copy-streams": "1.2.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "effect": "4.2.1",
     "oxc-parser": "0.159.0",
     "oxlint": "1.94.0",
     "pg-copy-streams": "7.0.0",

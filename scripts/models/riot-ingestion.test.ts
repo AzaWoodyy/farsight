@@ -8,7 +8,8 @@ import type { WikiPage } from "../../src/lib/sources/leaguepedia";
 import { rawGameKey } from "../../src/lib/sources/riot";
 import type { ObjectStore } from "../../src/lib/storage";
 import { DERIVE_VERSION } from "../data/ingame";
-import { type PulledSummaries, SUMMARIES_KEY, fetchRiotGames, loadIngame, pullSummaries, pushSummaries } from "../data/riot";
+import { type PulledSummaries, SUMMARIES_KEY, StoreError, fetchRiotGames, loadIngame, pullSummaries, pushSummaries } from "../data/riot";
+import { clockOf, inWorld } from "../fixtures/ingestion";
 import { riotGame, riotRow } from "../fixtures/riot-games";
 import { type Schedule, explore } from "./explore";
 
@@ -159,19 +160,18 @@ async function dailyRun(machine: Machine, r2: Map<string, Uint8Array>, schedule:
   let counts;
 
   try {
-    pulled = await pullSummaries(remote, machine.file);
-    counts = await fetchRiotGames(ROWS, {
-      budgetMinutes: BUDGET_MINUTES,
-      remote,
-      rederive: false,
-      local: machine.local,
-      ingameFile: machine.file,
+    pulled = await inWorld(pullSummaries(remote, machine.file));
+    counts = await inWorld(fetchRiotGames(ROWS, { budgetMinutes: BUDGET_MINUTES, remote, rederive: false, local: machine.local, ingameFile: machine.file }), {
       fetchPages: wiki(schedule, run, clock),
-      now: () => clock.now,
-      sleep: async () => {},
+      clock: clockOf(
+        () => clock.now,
+        () => {},
+      ),
     });
   } catch (error) {
-    if (!(error instanceof InjectedFault && error.stopsTheRun)) throw error;
+    const fault = error instanceof StoreError ? error.cause : error;
+
+    if (!(fault instanceof InjectedFault && fault.stopsTheRun)) throw error;
   }
 
   holds(run.lateRequests === 0, "no wiki request starts after the time budget");
@@ -186,7 +186,7 @@ async function dailyRun(machine: Machine, r2: Map<string, Uint8Array>, schedule:
     for (const key of KEYS.filter((k) => !run.blocked.has(k)))
       holds(verdicts.get(key)?.status === "ok", "a game is summarized in the run unless the wiki left it out when asked alone, its upload failed, or time ran out");
 
-  await pushSummaries(remote, pulled, machine.file);
+  await inWorld(pushSummaries(remote, pulled, machine.file));
 
   for (const key of currentOnR2(r2)) holds(r2.has(rawGameKey(key)), "no current summary on R2 without the game's JSON on R2");
 }

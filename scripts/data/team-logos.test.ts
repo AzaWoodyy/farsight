@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { wikiImageUrl } from "../../src/lib/domain/wiki-images";
 import { FILES_PER_REQUEST, parseWikiFiles } from "../../src/lib/sources/leaguepedia";
-import { chooseLogo, fetchTeamLogoFiles, fileTitle, logoCandidates, logoCandidatesOf, teamPageOf } from "./team-logos";
+import { type World, inWorld } from "../fixtures/ingestion";
+import * as teamLogos from "./team-logos";
+import { chooseLogo, fileTitle, logoCandidates, logoCandidatesOf, teamPageOf } from "./team-logos";
+
+const fetchTeamLogoFiles = (...[rows, teams, files]: [...Parameters<typeof teamLogos.fetchTeamLogoFiles>, World["files"]]) =>
+  inWorld(teamLogos.fetchTeamLogoFiles(rows, teams), { files });
 
 const teams = [{ Page: "DN SOOPers" }, { Page: "Nova Esports (Thai Team)" }, { Page: "Nova Esports (Taiwanese Team)" }, { Page: "Shadow" }, { Page: "SHADOW" }];
 

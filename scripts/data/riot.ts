@@ -2,8 +2,20 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { constants, zstdCompressSync, zstdDecompressSync } from "node:zlib";
+import { Clock, Console, Data, Effect, Result } from "effect";
 import { z } from "zod";
-import { type CargoOptions, type CargoRow, cargoQuery, cargoStats, cargoString, wikiPages } from "../../src/lib/sources/leaguepedia";
+import {
+  type CargoOptions,
+  type CargoQueryError,
+  type CargoRow,
+  type Wiki,
+  type WikiApiError,
+  type WikiUnavailable,
+  cargoQuery,
+  cargoString,
+  wikiPages,
+  wikiStats,
+} from "../../src/lib/sources/leaguepedia";
 import { RAW_GAME_CONTENT_TYPE, RAW_GAME_FORMAT, type RawGame, decodeRawGame, encodeRawGame, rawGameKey } from "../../src/lib/sources/riot";
 import { FsStore, type ObjectStore } from "../../src/lib/storage";
 import { DERIVE_VERSION, IngameLine, summarizeGame } from "./ingame";
@@ -36,12 +48,34 @@ export type RiotGameRow = z.infer<typeof RiotGameRow>;
 
 const text = (v: CargoRow[string] | undefined) => (v == null || v === "" ? null : String(v));
 
-export async function fetchRiotGameList(opts: CargoOptions): Promise<RiotGameRow[]> {
+const reason = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
+export class StoreError extends Data.TaggedError("StoreError")<{
+  readonly store: string;
+  readonly action: "read" | "write" | "list";
+  readonly key: string;
+  readonly cause: unknown;
+}> {
+  override get message(): string {
+    return reason(this.cause);
+  }
+}
+
+const read = (store: ObjectStore, key: string) =>
+  Effect.tryPromise({ try: () => store.get(key), catch: (cause) => new StoreError({ store: store.label, action: "read", key, cause }) });
+
+const write = (store: ObjectStore, key: string, body: Uint8Array, contentType: string) =>
+  Effect.tryPromise({ try: () => store.put(key, body, contentType), catch: (cause) => new StoreError({ store: store.label, action: "write", key, cause }) });
+
+const list = (store: ObjectStore, prefix: string) =>
+  Effect.tryPromise({ try: () => store.list(prefix), catch: (cause) => new StoreError({ store: store.label, action: "list", key: prefix, cause }) });
+
+export const fetchRiotGameList = Effect.fn("fetchRiotGameList")(function* (opts: CargoOptions): Effect.fn.Return<RiotGameRow[], CargoQueryError | WikiUnavailable, Wiki> {
   const rows: RiotGameRow[] = [];
   let skipped = 0;
 
   for (const league of LEAGUES) {
-    const raw = await cargoQuery(
+    const raw = yield* cargoQuery(
       {
         tables: "PostgameJsonMetadata=P,Tournaments=T",
         joinOn: "P.OverviewPage=T.OverviewPage",
@@ -71,10 +105,10 @@ export async function fetchRiotGameList(opts: CargoOptions): Promise<RiotGameRow
   const seen = new Set<string>();
   const unique = rows.filter((r) => !seen.has(r.Key) && seen.add(r.Key));
 
-  if (skipped) console.log(`  riot: ${skipped} PostgameJsonMetadata rows without a key or stats page skipped`);
+  if (skipped) yield* Console.log(`  riot: ${skipped} PostgameJsonMetadata rows without a key or stats page skipped`);
 
   return unique;
-}
+});
 
 export function loadIngame(file = INGAME_FILE): Map<string, IngameLine> {
   const out = new Map<string, IngameLine>();
@@ -128,19 +162,16 @@ export type PulledSummaries = {
   sha256: string | null;
 };
 
-export async function pullSummaries(remote: ObjectStore, file = INGAME_FILE): Promise<PulledSummaries> {
-  const body = await remote.get(SUMMARIES_KEY);
+export const pullSummaries = Effect.fn("pullSummaries")(function* (remote: ObjectStore, file: string = INGAME_FILE): Effect.fn.Return<PulledSummaries, StoreError> {
+  const body = yield* read(remote, SUMMARIES_KEY);
 
   if (!body) return { stored: 0, taken: 0, sha256: null };
-  let text: Buffer;
 
-  try {
-    text = zstdDecompressSync(body);
-  } catch (err) {
-    console.warn(`  ingame: ${SUMMARIES_KEY} in ${remote.label} is unreadable (${err instanceof Error ? err.message : String(err)}), ignored`);
+  const text = yield* Effect.try({ try: () => zstdDecompressSync(body), catch: reason }).pipe(
+    Effect.catch((why) => Effect.as(Console.warn(`  ingame: ${SUMMARIES_KEY} in ${remote.label} is unreadable (${why}), ignored`), null)),
+  );
 
-    return { stored: 0, taken: 0, sha256: null };
-  }
+  if (!text) return { stored: 0, taken: 0, sha256: null };
 
   const theirs = latestLines(text.toString("utf8"));
   const mine = existsSync(file) ? latestLines(readFileSync(file, "utf8")) : new Map<string, { current: boolean }>();
@@ -158,25 +189,26 @@ export async function pullSummaries(remote: ObjectStore, file = INGAME_FILE): Pr
   }
 
   return { stored: theirs.size, taken: taken.length, sha256: sha256(text) };
-}
+});
 
-export async function pushSummaries(remote: ObjectStore, pulled: PulledSummaries | null, file = INGAME_FILE): Promise<boolean> {
+export const pushSummaries = Effect.fn("pushSummaries")(function* (remote: ObjectStore, pulled: PulledSummaries | null, file: string = INGAME_FILE): Effect.fn.Return<boolean> {
   const lines = existsSync(file) ? [...latestLines(readFileSync(file, "utf8")).values()] : [];
   const text = Buffer.from(lines.map((line) => `${line.raw}\n`).join(""));
 
   if (!lines.length || sha256(text) === pulled?.sha256) return true;
 
-  try {
-    await remote.put(SUMMARIES_KEY, zstdCompressSync(text, { params: { [constants.ZSTD_c_compressionLevel]: 10 } }), SUMMARIES_CONTENT_TYPE);
-    console.log(`riot: ${lines.length} in-game summaries written to ${remote.label}`);
+  const compressed = Effect.try({
+    try: () => zstdCompressSync(text, { params: { [constants.ZSTD_c_compressionLevel]: 10 } }),
+    catch: (cause) => new StoreError({ store: remote.label, action: "write", key: SUMMARIES_KEY, cause }),
+  });
 
-    return true;
-  } catch (err) {
-    console.warn(`  ingame: upload of ${SUMMARIES_KEY} failed (${err instanceof Error ? err.message : String(err)}), the next run recomputes what it lacks`);
-
-    return false;
-  }
-}
+  return yield* compressed.pipe(
+    Effect.flatMap((body) => write(remote, SUMMARIES_KEY, body, SUMMARIES_CONTENT_TYPE)),
+    Effect.andThen(Console.log(`riot: ${lines.length} in-game summaries written to ${remote.label}`)),
+    Effect.as(true),
+    Effect.catch((error) => Effect.as(Console.warn(`  ingame: upload of ${SUMMARIES_KEY} failed (${error.message}), the next run recomputes what it lacks`), false)),
+  );
+});
 
 export type RiotFetchOptions = {
   budgetMinutes: number | null;
@@ -184,9 +216,6 @@ export type RiotFetchOptions = {
   rederive: boolean;
   local?: ObjectStore;
   ingameFile?: string;
-  fetchPages?: typeof wikiPages;
-  now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
 };
 
 export type RiotFetchCounts = {
@@ -255,9 +284,9 @@ const MAX_OUTAGE_PAUSES = 6;
 
 type Downloaded = { row: RiotGameRow; result: RawGame | { missing: string } | { invalid: string } | null };
 
-async function download(rows: RiotGameRow[], fetchPages: typeof wikiPages): Promise<Downloaded[]> {
+const download = Effect.fnUntraced(function* (rows: RiotGameRow[]) {
   const titles = rows.flatMap((r) => [r.StatsPage, ...(r.TimelinePage ? [r.TimelinePage] : [])]);
-  const pages = await fetchPages(titles);
+  const pages = yield* wikiPages(titles);
 
   return rows.map((row): Downloaded => {
     const stats = pages.get(row.StatsPage);
@@ -291,51 +320,51 @@ async function download(rows: RiotGameRow[], fetchPages: typeof wikiPages): Prom
       return { row, result: { invalid: `unreadable JSON: ${err instanceof Error ? err.message.slice(0, 200) : String(err)}` } };
     }
   });
-}
+});
 
-async function readFromR2(todo: RiotGameRow[], remote: ObjectStore, local: ObjectStore, summaries: Summaries, counts: RiotFetchCounts): Promise<RiotGameRow[]> {
-  const queue = [...todo];
+const readFromR2 = Effect.fnUntraced(function* (todo: RiotGameRow[], remote: ObjectStore, local: ObjectStore, summaries: Summaries, counts: RiotFetchCounts) {
   const absent = new Set<string>();
   const started = Date.now();
   let seen = 0;
 
-  async function worker() {
-    for (let row = queue.shift(); row; row = queue.shift()) {
-      const key = rawGameKey(row.Key);
-      let body: Uint8Array | null = null;
+  const readOne = Effect.fnUntraced(function* (row: RiotGameRow) {
+    const key = rawGameKey(row.Key);
 
-      try {
-        body = await remote.get(key);
-      } catch (err) {
+    const body = yield* read(remote, key).pipe(
+      Effect.catch((error) => {
         counts.r2_errors++;
 
-        if (counts.r2_errors <= 5) console.warn(`  riot: R2 read of ${key} failed (${err instanceof Error ? err.message : String(err)}), falling back to the wiki`);
-      }
+        return Effect.as(counts.r2_errors <= 5 ? Console.warn(`  riot: R2 read of ${key} failed (${error.message}), falling back to the wiki`) : Effect.void, null);
+      }),
+    );
 
-      const raw = readRaw(body);
+    const raw = readRaw(body);
 
-      if (body && raw) {
-        await local.put(key, body, RAW_GAME_CONTENT_TYPE);
+    if (body && raw) {
+      yield* write(local, key, body, RAW_GAME_CONTENT_TYPE);
 
-        if (summarize(raw, summaries, counts)) counts.from_r2++;
-      } else absent.add(row.Key);
+      if (summarize(raw, summaries, counts)) counts.from_r2++;
+    } else absent.add(row.Key);
 
-      if (++seen % 2000 === 0) console.log(`  riot R2 ${seen}/${todo.length} · ${counts.from_r2} read · ${((Date.now() - started) / 60_000).toFixed(1)} min`);
-    }
-  }
+    if (++seen % 2000 === 0) yield* Console.log(`  riot R2 ${seen}/${todo.length} · ${counts.from_r2} read · ${((Date.now() - started) / 60_000).toFixed(1)} min`);
+  });
 
-  await Promise.all(Array.from({ length: R2_CONCURRENCY }, worker));
-  console.log(
+  yield* Effect.forEach(todo, readOne, { concurrency: R2_CONCURRENCY, discard: true });
+
+  yield* Console.log(
     `riot: ${counts.from_r2} games read from ${remote.label} in ${((Date.now() - started) / 60_000).toFixed(1)} min, ${absent.size} not there` +
       (counts.r2_errors ? `, ${counts.r2_errors} read errors` : ""),
   );
 
   return todo.filter((r) => absent.has(r.Key));
-}
+});
 
-export async function fetchRiotGames(rows: RiotGameRow[], opts: RiotFetchOptions): Promise<RiotFetchCounts> {
+export const fetchRiotGames = Effect.fn("fetchRiotGames")(function* (
+  rows: RiotGameRow[],
+  opts: RiotFetchOptions,
+): Effect.fn.Return<RiotFetchCounts, StoreError | WikiApiError | WikiUnavailable, Wiki> {
   const local = opts.local ?? localRiotStore();
-  const fetchPages = opts.fetchPages ?? wikiPages;
+  const remote = opts.remote;
   const file = opts.ingameFile ?? INGAME_FILE;
   const summaries: Summaries = { file, index: loadIngame(file) };
   const index = summaries.index;
@@ -344,32 +373,33 @@ export async function fetchRiotGames(rows: RiotGameRow[], opts: RiotFetchOptions
     listed: rows.length, current: 0, from_cache: 0, from_r2: 0, from_wiki: 0, missing: 0, invalid: 0, r2_errors: 0, uploaded: 0, upload_errors: 0, left: 0,
   };
 
-  const upload = async (key: string, body: Uint8Array): Promise<boolean> => {
-    if (!opts.remote) return true;
+  const upload = Effect.fnUntraced(function* (key: string, body: Uint8Array) {
+    if (!remote) return true;
 
-    try {
-      await opts.remote.put(key, body, RAW_GAME_CONTENT_TYPE);
-      counts.uploaded++;
+    return yield* write(remote, key, body, RAW_GAME_CONTENT_TYPE).pipe(
+      Effect.map(() => {
+        counts.uploaded++;
 
-      return true;
-    } catch (err) {
-      counts.upload_errors++;
-      console.warn(`  riot: upload of ${key} failed (${err instanceof Error ? err.message : String(err)}), left for the next run`);
+        return true;
+      }),
+      Effect.catch((error) => {
+        counts.upload_errors++;
 
-      return false;
-    }
-  };
+        return Effect.as(Console.warn(`  riot: upload of ${key} failed (${error.message}), left for the next run`), false);
+      }),
+    );
+  });
 
   let remoteKeys: Set<string> | null = null;
 
-  const onRemote = async (key: string, body: Uint8Array): Promise<boolean> => {
-    if (!opts.remote) return true;
-    remoteKeys ??= new Set(await opts.remote.list("games/"));
+  const onRemote = Effect.fnUntraced(function* (key: string, body: Uint8Array) {
+    if (!remote) return true;
+    remoteKeys ??= new Set(yield* list(remote, "games/"));
 
-    return remoteKeys.has(key) || upload(key, body);
-  };
+    return remoteKeys.has(key) || (yield* upload(key, body));
+  });
 
-  const cached = new Set(await local.list("games"));
+  const cached = new Set(yield* list(local, "games"));
   let todo: RiotGameRow[] = [];
 
   for (const row of rows) {
@@ -381,11 +411,11 @@ export async function fetchRiotGames(rows: RiotGameRow[], opts: RiotFetchOptions
     }
 
     const key = rawGameKey(row.Key);
-    const body = cached.has(key) ? await local.get(key) : null;
+    const body = cached.has(key) ? yield* read(local, key) : null;
     const raw = readRaw(body);
 
     if (body && raw) {
-      if (!(await onRemote(key, body))) counts.left++;
+      if (!(yield* onRemote(key, body))) counts.left++;
       else if (summarize(raw, summaries, counts)) counts.from_cache++;
       continue;
     }
@@ -394,18 +424,16 @@ export async function fetchRiotGames(rows: RiotGameRow[], opts: RiotFetchOptions
     else todo.push(row);
   }
 
-  console.log(
+  yield* Console.log(
     `riot: ${rows.length} games with Riot JSON in scope, ${counts.current} up to date, ${counts.from_cache} derived from the local cache, ` +
-      `${todo.length} to fetch${opts.remote ? ` (${opts.remote.label} first)` : ""}`,
+      `${todo.length} to fetch${remote ? ` (${remote.label} first)` : ""}`,
   );
 
-  if (opts.remote && todo.length) todo = await readFromR2(todo, opts.remote, local, summaries, counts);
+  if (remote && todo.length) todo = yield* readFromR2(todo, remote, local, summaries, counts);
 
-  if (todo.length) console.log(`riot: ${todo.length} games to download from the wiki (${GAMES_PER_REQUEST} per request)`);
+  if (todo.length) yield* Console.log(`riot: ${todo.length} games to download from the wiki (${GAMES_PER_REQUEST} per request)`);
 
-  const now = opts.now ?? Date.now;
-  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const deadline = opts.budgetMinutes == null ? Infinity : now() + opts.budgetMinutes * 60_000;
+  const deadline = opts.budgetMinutes == null ? Infinity : (yield* Clock.currentTimeMillis) + opts.budgetMinutes * 60_000;
   const started = Date.now();
   const total = todo.length;
   const retries: RiotGameRow[] = [];
@@ -414,38 +442,37 @@ export async function fetchRiotGames(rows: RiotGameRow[], opts: RiotFetchOptions
   let lastLog = 0;
   let failures = 0;
 
-  const store = async (raw: RawGame, body: Uint8Array): Promise<boolean> => {
+  const store = Effect.fnUntraced(function* (raw: RawGame, body: Uint8Array) {
     const key = rawGameKey(raw.key);
-    await local.put(key, body, RAW_GAME_CONTENT_TYPE);
+    yield* write(local, key, body, RAW_GAME_CONTENT_TYPE);
 
-    return upload(key, body);
-  };
+    return yield* upload(key, body);
+  });
 
   while (todo.length || retries.length) {
-    if (now() > deadline) {
+    if ((yield* Clock.currentTimeMillis) > deadline) {
       const pending = todo.length + retries.length;
       counts.left += pending;
-      console.log(`riot: time budget reached, ${pending} games left for the next run`);
+      yield* Console.log(`riot: time budget reached, ${pending} games left for the next run`);
       break;
     }
 
     const single = retries.length > 0;
     const batch = single ? retries.splice(0, 1) : todo.splice(0, GAMES_PER_REQUEST);
-    let downloaded: Downloaded[];
+    const downloaded = yield* Effect.result(download(batch));
 
-    try {
-      downloaded = await download(batch, fetchPages);
-      failures = 0;
-    } catch (err) {
+    if (Result.isFailure(downloaded)) {
       (single ? retries : todo).unshift(...batch);
 
-      if (++failures >= MAX_OUTAGE_PAUSES) throw err;
-      console.warn(`  riot: ${err instanceof Error ? err.message : String(err)}; pausing ${OUTAGE_PAUSE_MS / 60_000} min (${failures}/${MAX_OUTAGE_PAUSES})`);
-      await sleep(OUTAGE_PAUSE_MS);
+      if (++failures >= MAX_OUTAGE_PAUSES) return yield* Effect.fail(downloaded.failure);
+      yield* Console.warn(`  riot: ${downloaded.failure.message}; pausing ${OUTAGE_PAUSE_MS / 60_000} min (${failures}/${MAX_OUTAGE_PAUSES})`);
+      yield* Effect.sleep(OUTAGE_PAUSE_MS);
       continue;
     }
 
-    for (const { row, result } of downloaded) {
+    failures = 0;
+
+    for (const { row, result } of downloaded.success) {
       if (result === null) {
         if (retried.has(row.Key)) counts.left++;
         else {
@@ -465,7 +492,7 @@ export async function fetchRiotGames(rows: RiotGameRow[], opts: RiotFetchOptions
         continue;
       }
 
-      if (!(await store(result, encodeRawGame(result)))) {
+      if (!(yield* store(result, encodeRawGame(result)))) {
         counts.left++;
         continue;
       }
@@ -478,17 +505,17 @@ export async function fetchRiotGames(rows: RiotGameRow[], opts: RiotFetchOptions
       lastLog = done;
       const perGame = (Date.now() - started) / Math.max(1, done);
       const eta = ((todo.length + retries.length) * perGame) / 3_600_000;
-      console.log(
+      yield* Console.log(
         `  riot wiki ${done}/${total} (${batch[0].League}) · ${counts.from_wiki} downloaded, ${counts.missing} missing, ${counts.invalid} invalid · ` +
-          `${(perGame / 1000).toFixed(2)} s/game, about ${eta.toFixed(1)} h left · ${cargoStats.requests} requests · ${new Date().toISOString().slice(11, 16)} UTC`,
+          `${(perGame / 1000).toFixed(2)} s/game, about ${eta.toFixed(1)} h left · ${(yield* wikiStats).requests} requests · ${new Date().toISOString().slice(11, 16)} UTC`,
       );
     }
   }
 
-  console.log(
+  yield* Console.log(
     `riot: done · ${counts.current} up to date, ${counts.from_cache} from the local cache, ${counts.from_r2} from R2, ${counts.from_wiki} from the wiki ` +
       `(${counts.missing} missing, ${counts.invalid} invalid, ${counts.left} left for the next run)`,
   );
 
   return counts;
-}
+});

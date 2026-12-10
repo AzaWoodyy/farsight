@@ -2,13 +2,15 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CargoQuery, type CargoRow, PAGE_SIZE, USER_AGENT, cargoQuery, cargoStats, resetThrottle, transport, wikiPages } from "../src/lib/sources/leaguepedia";
+import { Clock, Layer, ManagedRuntime } from "effect";
+import * as leaguepedia from "../src/lib/sources/leaguepedia";
+import { type CargoOptions, type CargoQuery, type CargoRow, PAGE_SIZE, USER_AGENT, Wiki, WikiFetch } from "../src/lib/sources/leaguepedia";
+import { clockOf } from "./fixtures/ingestion";
 
 const MIN_DELAY_MS = 2000;
 
 type Scripted = Response | Error;
 
-const saved = { ...transport };
 const savedWarn = console.warn;
 
 let clock = 0;
@@ -37,39 +39,46 @@ function quiet(): void {
   console.warn = () => {};
 }
 
+const scriptedClock = clockOf(
+  () => clock,
+  (ms) => {
+    sleeps.push(ms);
+    clock += ms;
+  },
+);
+
+async function scriptedFetch(url: string, init: RequestInit): Promise<Response> {
+  expect(new Headers(init.headers).get("User-Agent")).toBe(USER_AGENT);
+  expect(init.signal).toBeInstanceOf(AbortSignal);
+  requests.push({ url: new URL(url), at: clock });
+  const next = queue.shift();
+
+  if (!next) throw new Error(`unscripted request: ${url}`);
+
+  if (next instanceof Error) throw next;
+
+  return next;
+}
+
+const freshWiki = () => ManagedRuntime.make(Layer.mergeAll(Layer.provide(Wiki.layer, Layer.succeed(WikiFetch, scriptedFetch)), Layer.succeed(Clock.Clock, scriptedClock)));
+
+let wiki = freshWiki();
+
+const cargoQuery = (q: CargoQuery, opts: CargoOptions) => wiki.runPromise(leaguepedia.cargoQuery(q, opts));
+const wikiPages = (titles: string[]) => wiki.runPromise(leaguepedia.wikiPages(titles));
+const cargoStats = () => wiki.runPromise(leaguepedia.wikiStats);
+
 beforeEach(() => {
-  resetThrottle();
+  wiki = freshWiki();
   clock = 1_000_000;
   sleeps = [];
   requests = [];
   queue = [];
   cacheDir = mkdtempSync(join(tmpdir(), "farsight-leaguepedia-"));
-
-  transport.now = () => clock;
-
-  transport.sleep = async (ms) => {
-    sleeps.push(ms);
-    clock += ms;
-  };
-
-  transport.fetch = async (url, init) => {
-    expect(new Headers(init.headers).get("User-Agent")).toBe(USER_AGENT);
-    expect(init.signal).toBeInstanceOf(AbortSignal);
-    requests.push({ url: new URL(url), at: clock });
-    const next = queue.shift();
-
-    if (!next) throw new Error(`unscripted request: ${url}`);
-
-    if (next instanceof Error) throw next;
-
-    return next;
-  };
 });
 
 afterEach(() => {
-  Object.assign(transport, saved);
   console.warn = savedWarn;
-  resetThrottle();
   const left = queue.length;
   queue = [];
   rmSync(cacheDir, { recursive: true, force: true });
@@ -100,7 +109,7 @@ test("a cached query makes no request, refresh asks the wiki again", async () =>
   const cached = await cargoQuery(query("Cached"), { cacheDir });
   expect(cached).toEqual(first);
   expect(requests).toHaveLength(1);
-  expect(cargoStats.cached).toBe(1);
+  expect((await cargoStats()).cached).toBe(1);
 
   script(json([{ N: 2 }]));
   expect(await cargoQuery(query("Cached"), { cacheDir, refresh: true })).toEqual([{ N: 2 }]);
@@ -174,7 +183,7 @@ test("two requests start at least 2 s apart", async () => {
 
   expect(requests).toHaveLength(2);
   expect(requests[1].at - requests[0].at).toBeGreaterThanOrEqual(MIN_DELAY_MS);
-  expect(cargoStats.requests).toBe(2);
+  expect((await cargoStats()).requests).toBe(2);
 });
 
 test("wikiPages maps content, missing pages and normalized titles; an unserved page is absent", async () => {
@@ -227,12 +236,12 @@ test("a damaged cache file is fetched again and replaced by a valid one", async 
   await cargoQuery(query("Damaged"), { cacheDir });
   const [file] = readdirSync(cacheDir);
   writeFileSync(join(cacheDir, file), '{"rows":[{"A":');
-  resetThrottle();
+  wiki = freshWiki();
 
   script(json([{ N: 2 }]));
   expect(await cargoQuery(query("Damaged"), { cacheDir })).toEqual([{ N: 2 }]);
   expect(requests).toHaveLength(2);
-  expect(cargoStats.cached).toBe(0);
+  expect((await cargoStats()).cached).toBe(0);
   expect(JSON.parse(readFileSync(join(cacheDir, file), "utf8")).rows).toEqual([{ N: 2 }]);
 });
 
