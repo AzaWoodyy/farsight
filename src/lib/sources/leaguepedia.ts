@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { z } from "zod";
 import { writeFileAtomic } from "../fs-atomic";
+import { LEAGUEPEDIA_BASE } from "./wiki-url";
 
-export const LEAGUEPEDIA_BASE = "https://lol.fandom.com";
 const EXPORT_URL = `${LEAGUEPEDIA_BASE}/wiki/Special:CargoExport`;
 
 const API_URL = `${LEAGUEPEDIA_BASE}/api.php`;
@@ -308,10 +308,6 @@ export async function cargoQuery(
   }
 
   return all;
-}
-
-export function wikiUrl(page: string): string {
-  return `${LEAGUEPEDIA_BASE}/wiki/${encodeURIComponent(page.replace(/ /g, "_")).replace(/%2F/g, "/")}`;
 }
 
 export function cargoString(value: string): string {

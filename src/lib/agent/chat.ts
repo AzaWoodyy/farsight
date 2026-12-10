@@ -4,7 +4,7 @@ import { openDb, readSchema } from "../db";
 import { executeGeneratedQuery } from "../db/generated-query";
 import type { Locale } from "../locale";
 import { LEAGUES } from "../domain/leagues";
-import { wikiUrl } from "../sources/leaguepedia";
+import { wikiUrl } from "../sources/wiki-url";
 import { chatCard, tableCard } from "./chat-card";
 import { LEAGUE_TIERS, leaguePaths } from "./chat-paths";
 import { CHAT_HISTORY_MESSAGES, CHAT_MESSAGE_MAX_LENGTH, type ChatUIMessage, type ShownAnswer } from "./chat-types";
