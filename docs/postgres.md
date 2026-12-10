@@ -74,9 +74,13 @@ depuis SQLite.
 
 ## En production
 
-- **Neon** : projet Postgres 18 en région AWS Europe Central 1 (Francfort), base `neondb`, plan Launch. Le compute est
-  toujours allumé (`suspend_timeout_seconds: -1`) et monte de 0,25 à 2 unités : environ 20 $ par mois au repos. Une
-  base qui s'endort fait payer environ 1 s à la première question après 5 minutes de calme.
+- **Neon** : projet Postgres 18 en région AWS Europe Central 1 (Francfort), base `neondb`, plan Launch. Le compute
+  s'endort après 5 minutes sans activité (`suspend_timeout_seconds: 0`, depuis le 04/12/2026) et monte de 0,25 à
+  2 unités. La première requête après 5 minutes de calme paie le réveil : 4,7 et 7,5 s mesurées sur un lien de
+  réponse (`/en?q=…`) le 04/12/2026, dont 1,2 et 2,7 s de démarrage du compute (le reste n'est pas attribué, sans
+  doute les caches froids de Postgres), contre 0,3 à 0,6 s base éveillée. Toujours allumé
+  (`suspend_timeout_seconds: -1`), il coûtait environ 20 $ par mois, pour une vingtaine de minutes de requêtes en
+  deux semaines.
 - **Vercel** : `DATABASE_URL` en Production et en Preview, chaîne poolée de `farsight_app` avec
   `sslmode=verify-full`. Une preview lit donc la base de production, en lecture seule. En Preview, Langfuse trace sous
   l'environnement `preview`.
