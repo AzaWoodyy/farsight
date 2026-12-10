@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { Console, Effect } from "effect";
 import { z } from "zod";
 import { writeFileAtomic } from "../../src/lib/fs-atomic";
 import { type Json, JsonSchema } from "../../src/lib/json";
@@ -12,10 +13,11 @@ import {
   type CargoRow,
   type CargoValue,
   StoredCargoRow,
+  Wiki,
   cargoIn,
   cargoQuery,
-  cargoStats,
   cargoString,
+  wikiStats,
 } from "../../src/lib/sources/leaguepedia";
 import { remoteStoreFromEnv } from "../../src/lib/storage";
 import { fetchRiotGameList, fetchRiotGames, pullSummaries, pushSummaries } from "./riot";
@@ -45,7 +47,7 @@ const startedAt = new Date();
 const cached: CargoOptions = { cacheDir: CARGO_CACHE_DIR, refresh };
 const fresh: CargoOptions = { cacheDir: CARGO_CACHE_DIR, refresh: true };
 const elapsed = () => `${((Date.now() - startedAt.getTime()) / 60000).toFixed(1)} min`;
-const progress = () => `${cargoStats.requests} requests, ${cargoStats.cached} cached, ${elapsed()}`;
+const progress = Effect.map(wikiStats, (stats) => `${stats.requests} requests, ${stats.cached} cached, ${elapsed()}`);
 
 if (riotBudget != null && !(riotBudget > 0)) throw new Error("--riot-budget expects a number of minutes");
 
@@ -123,13 +125,13 @@ function linesQuery(where: string, joinTournaments: boolean): CargoQuery {
   };
 }
 
-async function fetchPlayers(links: string[], opts: CargoOptions) {
+const fetchPlayers = Effect.fn("fetchPlayers")(function* (links: string[], opts: CargoOptions) {
   const players: CargoRow[] = [];
   const redirects: CargoRow[] = [];
   const resolved = new Set<string>();
 
   for (const batch of chunks(links, 150)) {
-    const rows = await cargoQuery(
+    const rows = yield* cargoQuery(
       {
         tables: "PlayerRedirects",
         fields: ["PlayerRedirects.AllName=AllName", "PlayerRedirects.OverviewPage=Page"],
@@ -143,11 +145,11 @@ async function fetchPlayers(links: string[], opts: CargoOptions) {
 
   const known = new Set(links);
   const pages = [...links, ...[...resolved].filter((p) => !known.has(p))];
-  console.log(`  players: ${links.length} links, ${pages.length - links.length} more pages found by name (${progress()})`);
+  yield* Console.log(`  players: ${links.length} links, ${pages.length - links.length} more pages found by name (${yield* progress})`);
 
   for (const [i, batch] of chunks(pages, 150).entries()) {
     players.push(
-      ...(await cargoQuery(
+      ...(yield* cargoQuery(
         {
           tables: "Players",
           fields: [
@@ -161,7 +163,7 @@ async function fetchPlayers(links: string[], opts: CargoOptions) {
       )),
     );
     redirects.push(
-      ...(await cargoQuery(
+      ...(yield* cargoQuery(
         {
           tables: "PlayerRedirects",
           fields: ["PlayerRedirects.AllName=AllName", "PlayerRedirects.OverviewPage=Page"],
@@ -171,11 +173,11 @@ async function fetchPlayers(links: string[], opts: CargoOptions) {
       )),
     );
 
-    if (i % 10 === 9) console.log(`  players ${(i + 1) * 150}/${pages.length} (${progress()})`);
+    if (i % 10 === 9) yield* Console.log(`  players ${(i + 1) * 150}/${pages.length} (${yield* progress})`);
   }
 
   return { players, redirects };
-}
+});
 
 function fetchPlayerImages(opts: CargoOptions) {
   return cargoQuery(
@@ -189,19 +191,19 @@ function fetchPlayerImages(opts: CargoOptions) {
   );
 }
 
-async function fetchTeams(opts: CargoOptions) {
-  const teams = await cargoQuery(
+const fetchTeams = Effect.fn("fetchTeams")(function* (opts: CargoOptions) {
+  const teams = yield* cargoQuery(
     { tables: "Teams", fields: ["Teams.OverviewPage=Page", "Teams.Name=Name", "Teams.Short=Short"], orderBy: "Teams.OverviewPage" },
     opts,
   );
 
-  const redirects = await cargoQuery(
+  const redirects = yield* cargoQuery(
     { tables: "TeamRedirects", fields: ["TeamRedirects.AllName=AllName", "TeamRedirects._pageName=Page"], orderBy: "TeamRedirects.AllName" },
     opts,
   );
 
   return { teams, redirects };
-}
+});
 
 const linkOf = (l: CargoRow) => String(l.Link ?? l.Name ?? "");
 const asText = (v: CargoValue | undefined) => (v == null || v === "" ? null : String(v));
@@ -293,30 +295,30 @@ function merge(previous: CargoRow[], next: CargoRow[], pages: Set<string>) {
   return [...previous.filter((r) => !pages.has(String(r.Page))), ...next];
 }
 
-async function riot(opts: CargoOptions) {
+const riot = Effect.fn("riot")(function* (opts: CargoOptions) {
   if (noRiot) return {};
-  const list = await fetchRiotGameList(opts);
+  const list = yield* fetchRiotGameList(opts);
   save("riot_games", list);
   const remote = remoteStoreFromEnv();
-  console.log(`riot: raw JSON cached locally${remote ? `, read from and uploaded to ${remote.label}` : " (R2 not configured: wiki only, no upload)"}`);
-  const pulled = remote ? await pullSummaries(remote) : null;
+  yield* Console.log(`riot: raw JSON cached locally${remote ? `, read from and uploaded to ${remote.label}` : " (R2 not configured: wiki only, no upload)"}`);
+  const pulled = remote ? yield* pullSummaries(remote) : null;
 
-  if (pulled?.stored) console.log(`riot: ${pulled.stored} in-game summaries in ${remote?.label}, ${pulled.taken} missing here`);
-  const counts = await fetchRiotGames(list, { budgetMinutes: riotBudget, remote, rederive });
-  const pushed = remote ? await pushSummaries(remote, pulled) : null;
+  if (pulled?.stored) yield* Console.log(`riot: ${pulled.stored} in-game summaries in ${remote?.label}, ${pulled.taken} missing here`);
+  const counts = yield* fetchRiotGames(list, { budgetMinutes: riotBudget, remote, rederive });
+  const pushed = remote ? yield* pushSummaries(remote, pulled) : null;
 
   return {
     ...Object.fromEntries(Object.entries(counts).map(([k, v]) => [`riot_${k}`, v])),
     ...(pulled && { riot_summaries_from_r2: pulled.taken, riot_summaries_upload_errors: pushed ? 0 : 1 }),
   };
-}
+});
 
-async function full() {
-  console.log(`full fetch${refresh ? " (refresh: cache ignored)" : ""}`);
-  const tournaments = await cargoQuery(tournamentsQuery, cached);
-  console.log(`tournaments: ${tournaments.length}`);
+const full = Effect.gen(function* () {
+  yield* Console.log(`full fetch${refresh ? " (refresh: cache ignored)" : ""}`);
+  const tournaments = yield* cargoQuery(tournamentsQuery, cached);
+  yield* Console.log(`tournaments: ${tournaments.length}`);
 
-  const results = await cargoQuery(
+  const results = yield* cargoQuery(
     {
       tables: "TournamentResults=TR,Tournaments=T",
       joinOn: "TR.OverviewPage=T.OverviewPage",
@@ -327,7 +329,7 @@ async function full() {
     cached,
   );
 
-  console.log(`results: ${results.length}`);
+  yield* Console.log(`results: ${results.length}`);
 
   const games: CargoRow[] = [];
   const lines: CargoRow[] = [];
@@ -335,28 +337,28 @@ async function full() {
 
   for (const league of LEAGUES) {
     const where = `T.League=${cargoString(league.name)}`;
-    const g = await cargoQuery(gamesQuery(where, true), cached);
-    const l = await cargoQuery(linesQuery(where, true), cached);
-    const s = await cargoQuery(scheduleQuery(where, true), cached);
+    const g = yield* cargoQuery(gamesQuery(where, true), cached);
+    const l = yield* cargoQuery(linesQuery(where, true), cached);
+    const s = yield* cargoQuery(scheduleQuery(where, true), cached);
     games.push(...g);
     lines.push(...l);
     schedule.push(...s);
-    console.log(`${league.name}: ${g.length} games, ${l.length} player lines, ${s.length} scheduled matches (${progress()})`);
+    yield* Console.log(`${league.name}: ${g.length} games, ${l.length} player lines, ${s.length} scheduled matches (${yield* progress})`);
   }
 
   const links = [...new Set(lines.flatMap((l) => linkOf(l) || []))];
-  const { players, redirects } = await fetchPlayers(links, cached);
-  console.log(`players: ${players.length}, redirects: ${redirects.length}`);
+  const { players, redirects } = yield* fetchPlayers(links, cached);
+  yield* Console.log(`players: ${players.length}, redirects: ${redirects.length}`);
 
-  const images = await fetchPlayerImages(cached);
-  console.log(`player images: ${images.length}`);
+  const images = yield* fetchPlayerImages(cached);
+  yield* Console.log(`player images: ${images.length}`);
 
-  const teams = await fetchTeams(cached);
-  console.log(`teams: ${teams.teams.length}, team redirects: ${teams.redirects.length}`);
-  const logoFiles = await fetchTeamLogoFiles([...results, ...games, ...lines, ...schedule], teams);
+  const teams = yield* fetchTeams(cached);
+  yield* Console.log(`teams: ${teams.teams.length}, team redirects: ${teams.redirects.length}`);
+  const logoFiles = yield* fetchTeamLogoFiles([...results, ...games, ...lines, ...schedule], teams);
 
-  const dd = await fetchDdragon(refresh);
-  console.log(`ddragon: ${dd.version} (+${dd.legacyItems.length} older patches for retired items)`);
+  const dd = yield* Effect.promise(() => fetchDdragon(refresh));
+  yield* Console.log(`ddragon: ${dd.version} (+${dd.legacyItems.length} older patches for retired items)`);
 
   save("tournaments", tournaments);
   save("results", results);
@@ -371,7 +373,7 @@ async function full() {
   save("schedule", schedule);
   save("ddragon", dd);
 
-  const riotCounts = await riot(cached);
+  const riotCounts = yield* riot(cached);
 
   return {
     ...riotCounts,
@@ -385,12 +387,12 @@ async function full() {
     team_logo_files: logoFiles.length,
     schedule: schedule.length,
   };
-}
+});
 
-async function incrementalFetch() {
+const incrementalFetch = Effect.gen(function* () {
   const today = startedAt.toISOString().slice(0, 10);
   const cutoff = new Date(startedAt.getTime() - days * 86400_000).toISOString().slice(0, 10);
-  console.log(`incremental fetch: tournaments running between ${cutoff} and ${today}`);
+  yield* Console.log(`incremental fetch: tournaments running between ${cutoff} and ${today}`);
 
   const previous = {
     results: load("results"),
@@ -401,7 +403,7 @@ async function incrementalFetch() {
     schedule: existsSync(datasetFile("schedule")) ? load("schedule") : [],
   };
 
-  const tournaments = await cargoQuery(tournamentsQuery, fresh);
+  const tournaments = yield* cargoQuery(tournamentsQuery, fresh);
   const leagueByName = new Map<string, (typeof LEAGUES)[number]>(LEAGUES.map((l) => [l.name, l]));
   const recent: string[] = [];
   const eventPages = new Set<string>();
@@ -417,7 +419,7 @@ async function incrementalFetch() {
     eventPages.add(kind.eventPage);
   }
 
-  console.log(`recent or ongoing: ${recent.length}\n  ${recent.join("\n  ")}`);
+  yield* Console.log(`recent or ongoing: ${recent.length}\n  ${recent.join("\n  ")}`);
 
   const pages = new Set(recent);
   const standingPages = new Set([...recent, ...eventPages]);
@@ -428,7 +430,7 @@ async function incrementalFetch() {
 
   for (const batch of chunks([...standingPages], 40)) {
     results.push(
-      ...(await cargoQuery(
+      ...(yield* cargoQuery(
         {
           tables: "TournamentResults=TR",
           fields: RESULT_FIELDS,
@@ -441,12 +443,12 @@ async function incrementalFetch() {
   }
 
   for (const batch of chunks(recent, 40)) {
-    games.push(...(await cargoQuery(gamesQuery(cargoIn("SG.OverviewPage", batch), false), fresh)));
-    lines.push(...(await cargoQuery(linesQuery(cargoIn("SP.OverviewPage", batch), false), fresh)));
-    schedule.push(...(await cargoQuery(scheduleQuery(cargoIn("MS.OverviewPage", batch), false), fresh)));
+    games.push(...(yield* cargoQuery(gamesQuery(cargoIn("SG.OverviewPage", batch), false), fresh)));
+    lines.push(...(yield* cargoQuery(linesQuery(cargoIn("SP.OverviewPage", batch), false), fresh)));
+    schedule.push(...(yield* cargoQuery(scheduleQuery(cargoIn("MS.OverviewPage", batch), false), fresh)));
   }
 
-  console.log(`refetched: ${results.length} standings, ${games.length} games, ${lines.length} player lines, ${schedule.length} scheduled matches`);
+  yield* Console.log(`refetched: ${results.length} standings, ${games.length} games, ${lines.length} player lines, ${schedule.length} scheduled matches`);
 
   const known = new Set(previous.players.map((p) => String(p.Page)));
   const lineLinks = new Set(previous.lines.map(linkOf));
@@ -465,16 +467,16 @@ async function incrementalFetch() {
     ...[...lineLinks].filter((l) => l && !covered.has(l.toLowerCase())),
   ])];
 
-  const { players, redirects } = await fetchPlayers(newLinks, fresh);
-  console.log(`new players: ${newLinks.length} (${players.length} with a Players row)`);
+  const { players, redirects } = yield* fetchPlayers(newLinks, fresh);
+  yield* Console.log(`new players: ${newLinks.length} (${players.length} with a Players row)`);
 
-  const images = await fetchPlayerImages(fresh);
-  console.log(`player images: ${images.length}`);
+  const images = yield* fetchPlayerImages(fresh);
+  yield* Console.log(`player images: ${images.length}`);
 
-  const teams = await fetchTeams(fresh);
-  console.log(`teams: ${teams.teams.length}, team redirects: ${teams.redirects.length}`);
+  const teams = yield* fetchTeams(fresh);
+  yield* Console.log(`teams: ${teams.teams.length}, team redirects: ${teams.redirects.length}`);
 
-  const dd = await fetchDdragon(false);
+  const dd = yield* Effect.promise(() => fetchDdragon(false));
 
   const merged = {
     tournaments,
@@ -490,10 +492,10 @@ async function incrementalFetch() {
   save("player_images", images);
   save("teams", teams.teams);
   save("team_redirects", teams.redirects);
-  save("team_logo_files", await fetchTeamLogoFiles([...merged.results, ...merged.games, ...merged.lines, ...merged.schedule], teams));
+  save("team_logo_files", yield* fetchTeamLogoFiles([...merged.results, ...merged.games, ...merged.lines, ...merged.schedule], teams));
   save("ddragon", dd);
 
-  const riotCounts = await riot(fresh);
+  const riotCounts = yield* riot(fresh);
 
   return {
     ...riotCounts,
@@ -507,24 +509,28 @@ async function incrementalFetch() {
     teams: teams.teams.length,
     total_games: merged.games.length,
   };
-}
+});
 
 mkdirSync(RAW_DIR, { recursive: true });
 
-const counts = incremental ? await incrementalFetch() : await full();
+const main = Effect.gen(function* () {
+  const counts = incremental ? yield* incrementalFetch : yield* full;
+  const stats = yield* wikiStats;
+  const runsFile = datasetFile("runs");
+  const runs = existsSync(runsFile) ? z.array(IngestRun).parse(JSON.parse(readFileSync(runsFile, "utf8"))) : [];
 
-const runsFile = datasetFile("runs");
-const runs = existsSync(runsFile) ? z.array(IngestRun).parse(JSON.parse(readFileSync(runsFile, "utf8"))) : [];
+  runs.push({
+    kind: incremental ? "fetch_incremental" : refresh ? "fetch_refresh" : "fetch_full",
+    started_at: startedAt.toISOString(),
+    finished_at: new Date().toISOString(),
+    requests: stats.requests,
+    cached_responses: stats.cached,
+    row_counts: counts,
+  });
 
-runs.push({
-  kind: incremental ? "fetch_incremental" : refresh ? "fetch_refresh" : "fetch_full",
-  started_at: startedAt.toISOString(),
-  finished_at: new Date().toISOString(),
-  requests: cargoStats.requests,
-  cached_responses: cargoStats.cached,
-  row_counts: counts,
+  save("runs", runs);
+
+  yield* Console.log(`done in ${elapsed()}: ${stats.requests} Leaguepedia requests, ${stats.cached} from cache`);
 });
 
-save("runs", runs);
-
-console.log(`done in ${elapsed()}: ${cargoStats.requests} Leaguepedia requests, ${cargoStats.cached} from cache`);
+await Effect.runPromise(Effect.provide(main, Wiki.layer));

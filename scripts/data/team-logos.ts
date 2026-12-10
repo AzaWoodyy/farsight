@@ -1,4 +1,5 @@
-import { type CargoValue, FILES_PER_REQUEST, wikiFiles } from "../../src/lib/sources/leaguepedia";
+import { Console, Effect } from "effect";
+import { type CargoValue, FILES_PER_REQUEST, type Wiki, type WikiApiError, type WikiUnavailable, wikiFiles } from "../../src/lib/sources/leaguepedia";
 import { teamIdentity } from "./identity";
 
 type Row = Readonly<Record<string, CargoValue | undefined>>;
@@ -58,11 +59,10 @@ export function chooseLogo(candidates: string[], files: ReadonlyMap<string, stri
 
 const TEAM_FIELDS = ["Team", "Team1", "Team2"] as const;
 
-export async function fetchTeamLogoFiles(
+export const fetchTeamLogoFiles = Effect.fn("fetchTeamLogoFiles")(function* (
   rows: Row[],
   teams: { teams: Row[]; redirects: Row[] },
-  files: (names: string[]) => Promise<Map<string, string | null>> = wikiFiles,
-): Promise<{ Asked: string; File: string }[]> {
+): Effect.fn.Return<{ Asked: string; File: string }[], WikiApiError | WikiUnavailable, Wiki> {
   const stored = teamIdentity(teams.teams.flatMap((r) => text(r.Page) ?? []));
   const candidates = logoCandidatesOf(teams.teams, teams.redirects);
   const names = new Set(rows.flatMap((r) => TEAM_FIELDS.flatMap((f) => text(r[f]) ?? [])).flatMap((n) => [n, stored(n)]));
@@ -72,10 +72,10 @@ export async function fetchTeamLogoFiles(
 
   for (let i = 0; i < todo.length; i += FILES_PER_REQUEST) {
     const batch = todo.slice(i, i + FILES_PER_REQUEST);
-    let answers = await files(batch);
+    let answers = yield* wikiFiles(batch);
     const again = batch.filter((n) => !answers.has(n));
 
-    if (again.length) answers = new Map([...answers, ...(await files(again))]);
+    if (again.length) answers = new Map([...answers, ...(yield* wikiFiles(again))]);
 
     for (const asked of batch) {
       const file = answers.get(asked);
@@ -85,7 +85,7 @@ export async function fetchTeamLogoFiles(
     }
   }
 
-  console.log(`team logo files: ${todo.length} files asked for ${names.size} team names, ${found.length} found${unanswered ? `, ${unanswered} never answered (no logo)` : ""}`);
+  yield* Console.log(`team logo files: ${todo.length} files asked for ${names.size} team names, ${found.length} found${unanswered ? `, ${unanswered} never answered (no logo)` : ""}`);
 
   return found;
-}
+});
