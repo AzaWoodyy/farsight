@@ -36,7 +36,7 @@
     "@neondatabase/serverless": "1.2.1",
     "@openrouter/ai-sdk-provider": "3.1.0",
     "@opentelemetry/api": "1.10.0",
-    "@opentelemetry/context-async-hooks": "2.12.1",
+    "@opentelemetry/context-async-hooks": "3.1.2",
     "@opentelemetry/sdk-trace-base": "2.12.1",
     "@vercel/analytics": "2.0.1",
     "@vercel/functions": "3.11.3",
