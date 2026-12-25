@@ -55,7 +55,7 @@ export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/farsight_te
 bun run verify
 ```
 
-La commande lance dans l’ordre le lint, les types, les tests en ordre normal et aléatoire, l’eval déterministe hors timeline et le build, et s’arrête au premier échec. Elle demande un serveur Postgres : `TEST_DATABASE_URL` pour les tests, `DATABASE_URL` pour l’eval et le build ([docs/postgres.md](docs/postgres.md)). Pour la lancer à chaque push : `git config core.hooksPath .githooks` (optionnel ; `git push --no-verify` le saute une fois).
+La commande lance deux parties en même temps et échoue si l’une des deux échoue : `verify:code` (lint, types, tests en ordre normal et aléatoire, build, pages sans base) et `verify:answers` (eval déterministe hors timeline). Elle demande un serveur Postgres : `TEST_DATABASE_URL` pour les tests, `DATABASE_URL` pour l’eval et le build ([docs/postgres.md](docs/postgres.md)). Pour la lancer à chaque push : `git config core.hooksPath .githooks` (optionnel ; `git push --no-verify` le saute une fois).
 
 Les tests sont côté serveur. L’interface se vérifie dans l’application. L’eval lit [eval/questions.json](eval/questions.json), avec une date figée et des attentes attachées au snapshot. Les cas qui nécessitent un modèle sont signalés comme non vérifiés en mode déterministe ; les timelines demandent le JSON local ou R2 et sont exclues de la CI sans secrets. `bun run eval:candidates` propose des cas tirés des traces Langfuse de production (questions parties en SQL, pouces bas, mots non lus), dans un rapport local hors du dépôt que seul Enzo relit : rien de ce qu'un visiteur a écrit n'entre dans le dépôt ([docs/eval-candidates.md](docs/eval-candidates.md)).
 
