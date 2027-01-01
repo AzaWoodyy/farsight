@@ -754,7 +754,7 @@ function fr(rawData: StudyData | null): StudyContent {
     dated:
       data && released
         ? `Données du ${released}. ${int("fr", data.totalGames)} parties compétitives, dont ${int("fr", data.totalIngameGames)} avec fichiers Riot.`
-        : "Chiffres calculés à chaque mise en ligne sur les fichiers Riot de Farsight.",
+        : "Chiffres calculés à chaque mise en ligne sur la base de Farsight.",
     sections: [
       {
         id: "methode",
@@ -913,7 +913,8 @@ function fr(rawData: StudyData | null): StudyContent {
             <p className="text-xs text-muted">
               Une partie compte si elle dure au moins 15 minutes et si sa chronologie donne l&apos;or à 15:00, à 30
               secondes près. Chaque partie compte une fois, du côté de l&apos;équipe en tête.{tieSentence} Ces taux ne
-              prouvent pas une cause. Une équipe déjà en tête à 15 minutes garde souvent l&apos;avantage ensuite.
+              prouvent pas une cause. L&apos;équipe la plus forte peut à la fois prendre l&apos;avance et gagner la
+              partie.
             </p>
             <ExploreLinks
               locale="fr"
@@ -946,8 +947,8 @@ function fr(rawData: StudyData | null): StudyContent {
             <p className="text-xs text-muted">
               Les taux viennent des indicateurs de fin de partie des fichiers Riot. Chaque ligne ne compte que les parties
               où l&apos;objectif existait et a été pris. Le héraut débute au patch 5.22, et une partie finie sans baron
-              sort du dénominateur du premier baron. Ces taux ne prouvent pas une cause. L&apos;équipe déjà en tête prend
-              plus souvent l&apos;objectif.
+              sort du dénominateur du premier baron. Ces taux ne prouvent pas une cause. L&apos;équipe la plus forte peut
+              à la fois prendre l&apos;objectif et gagner la partie.
             </p>
             <ExploreLinks
               locale="fr"
@@ -971,7 +972,7 @@ function fr(rawData: StudyData | null): StudyContent {
                   Les résultats et les drafts couvrent les {int("fr", data.totalGames)} parties compétitives. Les stats en
                   partie, comme l&apos;or à 15 minutes, les dragons élémentaires, les âmes et les premiers objectifs,
                   viennent uniquement des <strong>{int("fr", data.totalIngameGames)} fichiers Riot</strong> hébergés par
-                  Leaguepedia. Deux manques expliquent presque tous les écarts.
+                  Leaguepedia. Deux manques expliquent presque toutes les parties sans fichier Riot.
                 </p>
                 <ul className="list-disc space-y-2 pl-5 marker:text-muted">
                   <li>
@@ -1064,7 +1065,7 @@ function en(rawData: StudyData | null): StudyContent {
     dated:
       data && released
         ? `Data as of ${released}. ${int("en", data.totalGames)} competitive games, ${int("en", data.totalIngameGames)} of them with Riot game files.`
-        : "Figures computed at each deploy from Farsight's Riot game files.",
+        : "Figures computed at each deploy from Farsight's database.",
     sections: [
       {
         id: "methodology",
@@ -1221,8 +1222,8 @@ function en(rawData: StudyData | null): StudyContent {
             )}
             <p className="text-xs text-muted">
               A game counts if it lasts at least 15 minutes and its timeline gives gold within 30 seconds of 15:00. Each
-              game counts once, from the leading team&apos;s side.{tieSentence} These rates do not prove a cause. A team
-              ahead at 15 minutes often keeps its edge later in the game.
+              game counts once, from the leading team&apos;s side.{tieSentence} These rates do not prove a cause. The
+              stronger team may both take the lead and win the game.
             </p>
             <ExploreLinks
               locale="en"
@@ -1254,9 +1255,9 @@ function en(rawData: StudyData | null): StudyContent {
             )}
             <p className="text-xs text-muted">
               These rates come from the post-game objective flags in Riot game files. Each row counts only games where
-              the objective existed and was killed. Rift Herald begins in patch 5.22, and games ending without a Baron
-              leave the First Baron denominator. These rates do not prove a cause. The team already ahead takes the
-              objective more often.
+              the objective existed and was taken. Rift Herald begins in patch 5.22, and games ending without a Baron
+              leave the First Baron denominator. These rates do not prove a cause. The stronger team may both take the
+              objective and win the game.
             </p>
             <ExploreLinks
               locale="en"
@@ -1280,7 +1281,7 @@ function en(rawData: StudyData | null): StudyContent {
                   Scoreboards and drafts cover all {int("en", data.totalGames)} competitive games. In-game stats, such as
                   gold at 15 minutes, elemental dragons, souls and first objectives, come only from the{" "}
                   <strong>{int("en", data.totalIngameGames)} Riot game files</strong> hosted on Leaguepedia. Two gaps
-                  explain nearly every missing game.
+                  explain nearly every game without a Riot game file.
                 </p>
                 <ul className="list-disc space-y-2 pl-5 marker:text-muted">
                   <li>

@@ -232,13 +232,13 @@ function fr(): CompareContent {
                   criterion: "Périmètre pro",
                   farsight: `${LEAGUE_COUNT} ligues depuis ${YEAR_MIN}, dont Worlds, MSI, First Stand, EWC, LCK, LPL, LEC, LCS, LFL, LFL Div 2 et EMEA Masters.`,
                   leaguepedia: "Le plus large, des tournois mondiaux aux ligues régionales et archives.",
-                  golgg: "Ligues majeures, tournois internationaux et ligues régionales européennes.",
+                  golgg: "Ligues majeures, tournois internationaux et ligues régionales d'Europe, d'Asie et des Amériques.",
                   oraclesElixir: "Matchs pros en tableaux web et CSV depuis 2014.",
                   dpm: "Suivi SoloQ des pros et fiches de matchs et d'équipes sur les ligues majeures.",
                 },
                 {
                   criterion: "Stats en partie et chronologies",
-                  farsight: "Or, CS et XP à 10, 15 et 20 minutes, objectifs, âmes et chronologie par minute issus des fichiers Riot depuis 2014, partiel avant 2016 et absent en LPL.",
+                  farsight: "Or, CS et XP à 10, 15 et 20 minutes, objectifs, âmes depuis le patch 9.23 et chronologie par minute issus des fichiers Riot depuis 2014, couverture partielle avant 2016 et aucun fichier en LPL.",
                   leaguepedia: "Héberge les fichiers Riot bruts et les tables Cargo.",
                   golgg: "Courbes d'or, ordre des drafts, dégâts et objectifs match par match.",
                   oraclesElixir: "Colonnes en partie pré-calculées. Complètes en LPL pour 2026, partielles ou absentes avant.",
@@ -246,7 +246,7 @@ function fr(): CompareContent {
                 },
                 {
                   criterion: "Vérifiabilité",
-                  farsight: "Requêtes SQL écrites à la main ou par un modèle en lecture seule, avec liens Leaguepedia sous chaque réponse.",
+                  farsight: "Requêtes SQL en lecture seule, écrites à la main ou par un modèle, avec liens Leaguepedia sous chaque réponse.",
                   leaguepedia: "Source primaire maintenue par la communauté sous licence CC BY-SA 3.0.",
                   golgg: "Tableaux consultables en ligne.",
                   oraclesElixir: "Fichiers CSV bruts réutilisables dans tes propres scripts.",
@@ -254,7 +254,7 @@ function fr(): CompareContent {
                 },
                 {
                   criterion: "Limites connues",
-                  farsight: "Aucun fichier Riot en LPL, partiel avant 2016, pas de SoloQ, mise à jour quotidienne. Une requête écrite par le modèle peut mal lire la question.",
+                  farsight: "Aucun fichier Riot en LPL, couverture partielle avant 2016, pas de SoloQ, mise à jour quotidienne. Une requête écrite par le modèle peut mal lire la question.",
                   leaguepedia: "Croiser plusieurs saisons demande plusieurs pages ou une requête Cargo.",
                   golgg: "Comparaison d'équipes et recherche de parties réservées aux abonnés Patreon.",
                   oraclesElixir: "Il faut un tableur ou un script pour exploiter les fichiers CSV.",
@@ -275,10 +275,10 @@ function fr(): CompareContent {
               Farsight répond à une question précise par un tableau, avec les pages Leaguepedia d&apos;où viennent les
               chiffres. Tu peux demander le parcours d&apos;un joueur sur plusieurs saisons, un face-à-face, la fiche
               d&apos;un champion, une série en BO5 ou la courbe d&apos;or d&apos;une partie. Les questions courantes
-              tournent sur des requêtes SQL écrites à la main. Quand aucun outil ne convient, un modèle de langage écrit
-              une requête <code>SELECT</code>. Postgres l&apos;exécute en lecture seule, avec une limite de {MAX_ROWS}{" "}
-              lignes et de {SQL_TIMEOUT_S} secondes. C&apos;est le chemin le moins sûr. Le détail complet est sur{" "}
-              <In href={PATHS.how.fr}>Comment Farsight fonctionne</In>.
+              tournent sur des requêtes SQL écrites à la main. Quand aucune de ces requêtes ne convient, un modèle de
+              langage écrit une requête <code>SELECT</code>. Postgres l&apos;exécute en lecture seule, avec une limite de{" "}
+              {MAX_ROWS} lignes et de {SQL_TIMEOUT_S} secondes. C&apos;est le chemin le moins sûr. Le détail complet est
+              sur <In href={PATHS.how.fr}>Comment Farsight fonctionne</In>.
             </p>
             <SubHeading>Leaguepedia</SubHeading>
             <p>
@@ -323,12 +323,12 @@ function fr(): CompareContent {
               {
                 need: "Obtenir un chiffre ou un duel multi-saisons en français ou en anglais avec ses sources",
                 tool: "Farsight",
-                reason: "Requête SQL écrite à la main ou par un modèle sous contrôle, avec liens Leaguepedia.",
+                reason: "Requêtes SQL en lecture seule, écrites à la main ou par un modèle, avec liens Leaguepedia.",
               },
               {
                 need: "Vérifier un transfert, un format de compétition, un calendrier ou une archive régionale",
                 tool: "Leaguepedia",
-                reason: "Encyclopédie communautaire complète et source primaire.",
+                reason: "Encyclopédie communautaire et source primaire.",
               },
               {
                 need: "Feuilleter les drafts, la méta d'un tournoi précis ou les fiches de matchs une par une",
@@ -348,7 +348,7 @@ function fr(): CompareContent {
               {
                 need: "Lire la courbe d'or minute par minute d'une partie officielle hors LPL",
                 tool: "Farsight",
-                reason: "Chronologie Riot complète et événements clés depuis 2014, partiel avant 2016.",
+                reason: "Courbe d'or et évènements clés depuis 2014, avec une couverture partielle avant 2016.",
               },
             ]}
           />
@@ -365,8 +365,8 @@ function fr(): CompareContent {
             </p>
             <TryQuestions locale="fr" questions={TRY_FR} />
             <p>
-              Pour voir les taux de victoire mesurés sur la base de Farsight, lis la page{" "}
-              <In href={PATHS.study.fr}>côté bleu, dragons et or à 15 minutes</In>. Pour le détail des quatre étapes et
+              Pour voir les taux de victoire mesurés sur la base de Farsight, lis{" "}
+              <In href={PATHS.study.fr}>la page sur les taux de victoire du côté bleu, des dragons et de l&apos;or à 15 minutes</In>. Pour le détail des quatre étapes et
               la liste des {LEAGUE_COUNT} compétitions couvertes, voir{" "}
               <In href={PATHS.how.fr}>Comment Farsight fonctionne</In>.
             </p>
@@ -415,21 +415,21 @@ function en(): CompareContent {
                   criterion: "Pro scope",
                   farsight: `${LEAGUE_COUNT} leagues since ${YEAR_MIN}, including Worlds, MSI, First Stand, EWC, LCK, LPL, LEC, LCS, LFL, LFL Div 2 and EMEA Masters.`,
                   leaguepedia: "Broadest archive across tier-1, regional and historical events.",
-                  golgg: "Major leagues, international tournaments and European regional leagues.",
+                  golgg: "Major leagues, international tournaments and regional leagues in Europe, Asia and the Americas.",
                   oraclesElixir: "Pro matches in web tables and CSV files since 2014.",
                   dpm: "SoloQ tracking alongside pro match and team pages for major leagues.",
                 },
                 {
                   criterion: "In-game stats and timelines",
-                  farsight: "Gold, CS and XP at 10, 15 and 20 minutes, objectives, souls and minute-by-minute timelines from Riot game files since 2014, partial before 2016 and absent for the LPL.",
+                  farsight: "Gold, CS and XP at 10, 15 and 20 minutes, objectives, souls since patch 9.23 and minute-by-minute timelines from Riot game files since 2014, partial coverage before 2016 and none for the LPL.",
                   leaguepedia: "Hosts the raw Riot game files and Cargo tables.",
                   golgg: "Match gold graphs, draft order, damage and objectives.",
                   oraclesElixir: "Pre-computed in-game columns. Complete for 2026 LPL, partial or missing in earlier years.",
-                  dpm: "Ranked and pro game stats, current pro builds and algorithmic ratings.",
+                  dpm: "Ranked and pro game stats, current-patch builds and algorithmic ratings.",
                 },
                 {
-                  criterion: "Reproducibility",
-                  farsight: "Hand-written SQL or guarded model-written read-only SQL, with Leaguepedia links under every answer.",
+                  criterion: "Verifiability",
+                  farsight: "Read-only SQL, written by hand or by a model, with Leaguepedia links under every answer.",
                   leaguepedia: "Community primary source under CC BY-SA 3.0.",
                   golgg: "Stat tables to read online.",
                   oraclesElixir: "Raw CSV files for reproducible offline scripts.",
@@ -437,7 +437,7 @@ function en(): CompareContent {
                 },
                 {
                   criterion: "Known limits",
-                  farsight: "No Riot game files for the LPL, partial before 2016, no SoloQ, daily updates. A query written by the model can misread the question.",
+                  farsight: "No Riot game files for the LPL, partial coverage before 2016, no SoloQ, daily updates. A query written by the model can misread the question.",
                   leaguepedia: "Combining seasons takes several pages or a Cargo query.",
                   golgg: "Team comparison and game search require Patreon.",
                   oraclesElixir: "You need a spreadsheet or a script to use the CSV files.",
@@ -457,9 +457,9 @@ function en(): CompareContent {
             <p>
               Farsight answers a specific question with a table and the Leaguepedia pages the figures come from. You can
               ask for a player&apos;s record across seasons, a head-to-head, a champion profile, a best-of series or a
-              game&apos;s gold curve. Common questions run hand-written typed SQL. When no tool fits, a language model
-              writes one <code>SELECT</code>. Postgres runs it read-only, capped at {MAX_ROWS} rows and {SQL_TIMEOUT_S}{" "}
-              seconds. This is the least reliable path. Full details are on{" "}
+              game&apos;s gold curve. Common questions run hand-written SQL. When none of these queries fits, a language
+              model writes one <code>SELECT</code>. Postgres runs it read-only, capped at {MAX_ROWS} rows and{" "}
+              {SQL_TIMEOUT_S} seconds. This is the least reliable path. Full details are on{" "}
               <In href={PATHS.how.en}>How Farsight works</In>.
             </p>
             <SubHeading>Leaguepedia</SubHeading>
@@ -500,14 +500,14 @@ function en(): CompareContent {
             headers={{ need: "What you need", tool: "Best fit", reason: "Why" }}
             rows={[
               {
-                need: "A fast multi-season stat or head-to-head in plain English or French with sources",
+                need: "A multi-season stat or head-to-head in plain English or French with sources",
                 tool: "Farsight",
-                reason: "Hand-written SQL, or model-written SQL behind a guard, with Leaguepedia links.",
+                reason: "Read-only SQL, written by hand or by a model, with Leaguepedia links.",
               },
               {
                 need: "Transfer history, tournament format, schedule or primary-source verification",
                 tool: "Leaguepedia",
-                reason: "Most complete community encyclopedia and primary source.",
+                reason: "Community encyclopedia and primary source.",
               },
               {
                 need: "Browse a specific tournament's drafts, champion meta or individual match pages",
@@ -527,7 +527,7 @@ function en(): CompareContent {
               {
                 need: "Inspect an official game's minute-by-minute gold curve and events outside the LPL",
                 tool: "Farsight",
-                reason: "Full Riot timeline and key events since 2014, partial before 2016.",
+                reason: "Gold curve and key events since 2014, with partial coverage before 2016.",
               },
             ]}
           />
@@ -545,7 +545,7 @@ function en(): CompareContent {
             <TryQuestions locale="en" questions={TRY_EN} />
             <p>
               To see win rates measured across Farsight&apos;s database, read{" "}
-              <In href={PATHS.study.en}>blue side, dragons and gold at 15 minutes</In>. For the four-step pipeline and the
+              <In href={PATHS.study.en}>the page on blue side, dragon and 15-minute gold win rates</In>. For the four-step pipeline and the
               list of {LEAGUE_COUNT} covered competitions, see <In href={PATHS.how.en}>How Farsight works</In>.
             </p>
           </>
