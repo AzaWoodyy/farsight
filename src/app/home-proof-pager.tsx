@@ -25,7 +25,7 @@ export function HomeProofPager({ label, titles }: { label: string; titles: strin
         const pinned = asked === null || asked === "" ? Number.NaN : Number(asked);
         const fixed = Number.isInteger(pinned) && pinned >= 0 && pinned < count;
 
-        stack.setAttribute(ATTR, String(fixed ? pinned : Math.floor(Math.random() * count)));
+        stack.setAttribute(ATTR, String(fixed ? pinned : 0));
 
         if (fixed) stack.setAttribute("data-proof-fixed", "");
       }

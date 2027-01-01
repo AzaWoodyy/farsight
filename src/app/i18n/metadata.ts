@@ -1,12 +1,14 @@
-import type { Metadata, MetadataRoute } from "next";
+import type { Metadata, MetadataRoute, ResolvedMetadata } from "next";
 import { absoluteUrl, SITE } from "../brand/site";
-import { DEFAULT_LOCALE, isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
+import { isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
 import { SHELL } from "./shell";
+
+const X_DEFAULT_LOCALE: Locale = "en";
 
 function languages(page: PageKey, locale: Locale, url: (path: string) => string): Record<string, string> | undefined {
   if (PUBLIC_LOCALES.length < 2 || !isPublic(locale)) return undefined;
 
-  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(PATHS[page][l])]), ["x-default", url(PATHS[page][DEFAULT_LOCALE])]]);
+  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(PATHS[page][l])]), ["x-default", url(PATHS[page][X_DEFAULT_LOCALE])]]);
 }
 
 export function rootMetadata(locale: Locale): Metadata {
@@ -24,16 +26,33 @@ export function rootMetadata(locale: Locale): Metadata {
   };
 }
 
-export function pageMetadata(locale: Locale, page: PageKey, text?: { title: string; description: string }): Metadata {
+export function pageMetadata(
+  locale: Locale,
+  page: PageKey,
+  text?: { title: string; description: string },
+  parent?: ResolvedMetadata,
+): Metadata {
   const path = PATHS[page][locale];
   const alternates = { canonical: path, languages: languages(page, locale, (p) => p) };
 
   if (!text) return { alternates };
 
+  const images = parent?.openGraph?.images;
+
+  const openGraph: NonNullable<Metadata["openGraph"]> = {
+    type: "website",
+    locale: OG_LOCALE[locale],
+    siteName: SITE.name,
+    ...text,
+    url: path,
+  };
+
+  if (images?.length) openGraph.images = images;
+
   return {
     ...text,
     alternates,
-    openGraph: { type: "website", locale: OG_LOCALE[locale], siteName: SITE.name, ...text, url: path },
+    openGraph,
     twitter: { card: "summary_large_image", ...text },
   };
 }

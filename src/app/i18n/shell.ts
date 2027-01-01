@@ -3,7 +3,7 @@ import type { Locale } from "./locales";
 const fr = {
   tagline: "L'esport League of Legends (LoL) en une question",
   description:
-    "Farsight (askfarsight.com) répond aux questions sur l'esport League of Legends (LoL) avec un tableau et ses sources : Worlds, MSI, LCK, LPL, LEC, LCS.",
+    "Farsight répond gratuitement sur l'esport League of Legends (LoL) avec des données depuis 2011 : Worlds, MSI, LEC, LCK, LPL, LCS, LFL, EMEA Masters.",
   dataset:
     "Wiki communautaire de l'esport League of Legends : résultats des matchs, compositions, picks et bans, statistiques des joueurs et des équipes de chaque compétition.",
   homeLabel: "Farsight, retour à l'accueil",
@@ -73,7 +73,7 @@ export type Shell = typeof fr;
 const en: Shell = {
   tagline: "League of Legends (LoL) esports in one question",
   description:
-    "Farsight (askfarsight.com) answers questions about League of Legends (LoL) esports with a table and its sources: Worlds, MSI, LCK, LPL, LEC, LCS.",
+    "Farsight answers League of Legends (LoL) esports questions for free, with data since 2011: Worlds, MSI, LEC, LCK, LPL, LCS, LFL, EMEA Masters.",
   dataset:
     "Community wiki of League of Legends esports: match results, drafts, picks and bans, player and team statistics of every competition.",
   homeLabel: "Farsight, back to the home page",
