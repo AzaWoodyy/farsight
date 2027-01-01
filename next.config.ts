@@ -18,12 +18,25 @@ async function howFacts(): Promise<string> {
   try {
     const built = (await client.query("SELECT finished_at FROM ingest_runs WHERE kind = 'build' ORDER BY id DESC LIMIT 1")).rows[0]?.finished_at ?? null;
 
-    const leagues = (await client.query(
-      `SELECT league, SUM(games)::integer AS games, SUM(ingame_games)::integer AS ingame, MIN(CASE WHEN ingame_games > 0 THEN year END) AS first_ingame
-       FROM v_ingame_coverage GROUP BY league`,
-    )).rows;
+    const [leagues, official] = await Promise.all([
+      client.query(
+        `SELECT league, SUM(games)::integer AS games, SUM(ingame_games)::integer AS ingame, MIN(CASE WHEN ingame_games > 0 THEN year END) AS first_ingame
+         FROM v_ingame_coverage GROUP BY league`,
+      ),
+      client.query(
+        `SELECT league, COUNT(*)::integer AS games
+         FROM v_games
+         WHERE stage IN ('main_event', 'play_in', 'season', 'playoffs')
+         GROUP BY league`,
+      ),
+    ]);
 
-    return JSON.stringify({ built, leagues });
+    const officialByLeague = new Map(official.rows.map((r) => [r.league, r.games]));
+
+    return JSON.stringify({
+      built,
+      leagues: leagues.rows.map((r) => ({ ...r, official: officialByLeague.get(r.league) ?? 0 })),
+    });
   } finally {
     await client.end();
   }

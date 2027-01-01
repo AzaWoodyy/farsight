@@ -4,10 +4,10 @@ import { LEAGUES } from "@/lib/domain/leagues";
 
 const Inlined = z.object({
   built: z.string().nullable(),
-  leagues: z.array(z.object({ league: z.string(), games: z.number(), ingame: z.number(), first_ingame: z.number().nullable() })),
+  leagues: z.array(z.object({ league: z.string(), games: z.number(), ingame: z.number(), first_ingame: z.number().nullable(), official: z.number().optional() })),
 });
 
-export type LeagueCoverage = { name: string; short: string; games: number; ingame: number };
+export type LeagueCoverage = { name: string; short: string; games: number; official: number; ingame: number };
 
 export type Facts = {
   releaseDay: string | null;
@@ -22,7 +22,13 @@ export function readFacts(inlined = process.env.HOW_FACTS): Facts {
 
   const { built, leagues: rows } = Inlined.parse(JSON.parse(inlined));
   const byName = new Map(rows.map((r) => [r.league, r]));
-  const leagues = LEAGUES.map((l) => ({ name: l.name, short: l.short, games: byName.get(l.name)?.games ?? 0, ingame: byName.get(l.name)?.ingame ?? 0 }));
+
+  const leagues = LEAGUES.map((l) => {
+    const row = byName.get(l.name);
+
+    return { name: l.name, short: l.short, games: row?.games ?? 0, official: row?.official ?? row?.games ?? 0, ingame: row?.ingame ?? 0 };
+  });
+
   const years = rows.flatMap((r) => r.first_ingame ?? []);
 
   return {
