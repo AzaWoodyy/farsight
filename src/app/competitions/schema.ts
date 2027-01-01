@@ -73,7 +73,6 @@ export const CompetitionHub = z.object({
         kills: z.number(),
         kda: z.string().nullable(),
         duration: z.string().nullable(),
-        won: z.boolean().nullable(),
       }),
     ),
   }),

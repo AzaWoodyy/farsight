@@ -25,7 +25,7 @@ const COPY = {
       champions: { id: "meta", label: "Méta des champions" },
       records: { id: "records", label: "Records sur une partie" },
       objectives: { id: "dragons", label: "Dragons et côtés" },
-      sidesOnly: { id: "cotes", label: "Côtés et données Riot" },
+      sidesOnly: { id: "cotes", label: "Côtés de la carte" },
       ask: { id: "questions", label: "Demander à Farsight" },
       sources: { id: "sources", label: "Sources" },
     },
@@ -50,7 +50,7 @@ const COPY = {
     partialRiotNote: (year: number, ingame: string, total: string) =>
       `Détail Riot disponible à partir de ${year} (${ingame} parties sur ${total} en base).`,
     standings: {
-      leaders: "Équipes les plus titrées",
+      leaders: (n: number) => (n === 1 ? "Équipe la plus titrée" : "Équipes les plus titrées"),
       titles: (n: number) => `${n} titre${n > 1 ? "s" : ""}`,
       caption: (shown: number, total: number) =>
         shown < total ? `${shown} éditions les plus récentes sur ${total}.` : `${total} éditions recensées.`,
@@ -132,7 +132,7 @@ const COPY = {
       champions: { id: "champions", label: "Champion meta" },
       records: { id: "records", label: "Single-game records" },
       objectives: { id: "dragons", label: "Dragons & map sides" },
-      sidesOnly: { id: "sides", label: "Map sides & Riot data" },
+      sidesOnly: { id: "sides", label: "Map sides" },
       ask: { id: "ask", label: "Ask Farsight" },
       sources: { id: "sources", label: "Sources" },
     },
@@ -157,7 +157,7 @@ const COPY = {
     partialRiotNote: (year: number, ingame: string, total: string) =>
       `Riot in-game detail starts in ${year} (${ingame} out of ${total} games in the database).`,
     standings: {
-      leaders: "Most titled teams",
+      leaders: (n: number) => (n === 1 ? "Most titled team" : "Most titled teams"),
       titles: (n: number) => `${n} title${n === 1 ? "" : "s"}`,
       caption: (shown: number, total: number) =>
         shown < total ? `${shown} most recent editions out of ${total}.` : `${total} editions recorded.`,
@@ -454,7 +454,7 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
 
             {hub.standings.leaders.length > 0 && (
               <div>
-                <h3 className="text-xs text-muted">{text.standings.leaders}</h3>
+                <h3 className="text-xs text-muted">{text.standings.leaders(hub.standings.leaders.length)}</h3>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {hub.standings.leaders.map((leader) => (
                     <li key={leader.team} className="inline-flex items-center gap-2 border border-line px-3 py-1.5 text-xs">
@@ -693,7 +693,7 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
 
             <SideSplit locale={locale} hub={hub} />
 
-            {hub.dragons ? (
+            {hub.dragons && (
               <>
                 <p className="max-w-[75ch] text-pretty">{prose(locale, hub.dragons.summary[locale])}</p>
                 <div className="flex max-w-4xl flex-wrap gap-x-6 gap-y-1 text-xs text-muted tabular-nums">
@@ -763,17 +763,6 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
                   </table>
                 </div>
               </>
-            ) : (
-              <div className="max-w-[75ch] border-l-2 border-accent pl-4 text-xs leading-relaxed">
-                <p className="font-semibold text-foreground">{text.lplCaveatTitle}</p>
-                <p className="mt-1 text-pretty text-muted">
-                  {text.lplCaveatBody}{" "}
-                  <Link className={TEXT_LINK} href={limitsHref}>
-                    {text.limitsLink}
-                  </Link>
-                  .
-                </p>
-              </div>
             )}
           </section>
         )}

@@ -127,6 +127,18 @@ export function dedupeSources(
   return out.slice(0, SOURCES_LIMIT);
 }
 
+export function sliceAtTieBoundary<T extends { titles: number }>(sorted: T[], cap: number): T[] {
+  if (sorted.length <= cap) return sorted;
+  const cutoff = sorted[cap - 1]!.titles;
+
+  if (sorted[cap]!.titles !== cutoff) return sorted.slice(0, cap);
+  const first = sorted[0]!.titles;
+
+  if (cutoff === first) return sorted.filter((entry) => entry.titles === first);
+
+  return sorted.filter((entry) => entry.titles > cutoff);
+}
+
 export function countFranchiseTitles(
   editions: { winner: string }[],
   franchises: { team: string; members: string[] }[],
@@ -168,14 +180,15 @@ export function countFranchiseTitles(
     return { icon: null, tone: null };
   };
 
-  return [...counts]
+  const sorted = [...counts]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 5)
     .map(([team, titles]) => {
       const media = resolveMedia(team);
 
       return { team, titles, icon: media.icon, tone: media.tone };
     });
+
+  return sliceAtTieBoundary(sorted, 5);
 }
 
 export function soleTitleLeader(leaders: { team: string; titles: number }[]): { team: string; titles: number } | null {
@@ -195,7 +208,8 @@ export function standingsSummary(
   const years = editions.flatMap((e) => (e.year > 0 ? [e.year] : []));
   const span = years.length ? `${Math.min(...years)}–${Math.max(...years)}` : "";
   const count = editions.length;
-  const top = leaders.slice(0, 3).map((l) => `${l.team} (${l.titles})`).join(", ");
+  const topLeaders = sliceAtTieBoundary(leaders, 3);
+  const top = topLeaders.map((l) => `${l.team} (${l.titles})`).join(", ");
   const frHead = `Palmarès ${frenchOf(short)} : ${count} tournoi${count > 1 ? "s" : ""}${span ? ` (${span})` : ""}.`;
   const enHead = `Winners of ${short}: ${count} tournament${count === 1 ? "" : "s"}${span ? ` (${span})` : ""}.`;
 
@@ -203,8 +217,10 @@ export function standingsSummary(
     return { fr: `${frHead} Aucun vainqueur publié.`, en: `${enHead} No winner published.` };
   }
 
+  const frLabel = topLeaders.length === 1 ? "Plus titré" : "Plus titrés";
+
   return {
-    fr: `${frHead} Plus titrés : ${top}.${latestWinner ? ` Dernier vainqueur : ${latestWinner}.` : ""}`,
+    fr: `${frHead} ${frLabel} : ${top}.${latestWinner ? ` Dernier vainqueur : ${latestWinner}.` : ""}`,
     en: `${enHead} Most titles: ${top}.${latestWinner ? ` Latest winner: ${latestWinner}.` : ""}`,
   };
 }
@@ -330,7 +346,6 @@ async function buildHub(
 
   const recordRows = (recordsFr.table?.rows ?? []).slice(0, RECORDS_LIMIT).map((row, i) => {
     const champion = asText(row[2]) || null;
-    const resultText = asText(row[10]);
 
     return {
       rank: asNumber(row[0]) ?? i + 1,
@@ -343,7 +358,6 @@ async function buildHub(
       kills: asNumber(row[7]) ?? 0,
       kda: asText(row[8]) || null,
       duration: asText(row[9]) || null,
-      won: resultText === "Victoire" ? true : resultText === "Défaite" ? false : null,
     };
   });
 
@@ -395,6 +409,10 @@ async function buildHub(
 
   if (recordsFr.meta.route !== "game_records" || recordsEn.meta.route !== "game_records") {
     throw new Error(`competitions:build: records routing failed for ${spec.slug}`);
+  }
+
+  if (ingameGames > 0 && (dragonsFr?.meta.route !== "dragon_stats" || dragonsEn?.meta.route !== "dragon_stats")) {
+    throw new Error(`competitions:build: dragon routing failed for ${spec.slug}`);
   }
 
   const hub = CompetitionHub.parse({

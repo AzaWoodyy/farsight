@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LEAGUES } from "@/lib/domain/leagues";
 import { dateFormat, numberFormat, percent } from "@/lib/locale";
 import { competitionIndexJsonLd } from "../brand/json-ld";
 import { type Locale, PATHS } from "../i18n/locales";
@@ -24,7 +25,7 @@ const COPY = {
     latest: (team: string, year: number | null) => `Dernier titre\u00a0: ${team}${year ? ` (${year})` : ""}`,
     mostTitles: (team: string, count: number) => `Plus titré\u00a0: ${team} (${count})`,
     open: "Ouvrir la fiche →",
-    scopeNote: "La base Farsight couvre 31 compétitions au total depuis 2011.",
+    scopeNote: (n: number) => `La base Farsight couvre ${n} compétitions au total depuis 2011.`,
     scopeLink: "Voir le tableau complet de couverture",
   },
   en: {
@@ -41,7 +42,7 @@ const COPY = {
     latest: (team: string, year: number | null) => `Latest title: ${team}${year ? ` (${year})` : ""}`,
     mostTitles: (team: string, count: number) => `Most titles: ${team} (${count})`,
     open: "Open hub →",
-    scopeNote: "Farsight's database covers 31 competitions in total since 2011.",
+    scopeNote: (n: number) => `Farsight's database covers ${n} competitions in total since 2011.`,
     scopeLink: "See the full coverage table",
   },
 } as const;
@@ -129,7 +130,7 @@ export function CompetitionsIndexPage({ locale }: { locale: Locale }) {
         </div>
 
         <p className="mt-12 max-w-[75ch] text-xs text-muted">
-          {text.scopeNote}{" "}
+          {text.scopeNote(LEAGUES.length)}{" "}
           <Link className={TEXT_LINK} href={coverageHref}>
             {text.scopeLink}
           </Link>

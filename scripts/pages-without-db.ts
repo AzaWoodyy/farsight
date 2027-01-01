@@ -114,10 +114,12 @@ async function main() {
   const failures: string[] = [];
   const get = (path: string, agent: string) => fetch(`http://127.0.0.1:${port}${path}`, { headers: { "user-agent": agent }, redirect: "manual" });
   const unmatchedSet = new Set(UNMATCHED);
+  let pageCount = 0;
 
   try {
     await ready(server);
     const pages = pagePaths();
+    pageCount = pages.length;
 
     for (const path of [...pages, ...ANSWER_LINKS.map((a) => a.link), ...UNMATCHED]) {
       for (const agent of [CRAWLER, "Mozilla/5.0"]) {
@@ -156,20 +158,20 @@ async function main() {
         if (!tags[name] || tags[name] !== own[name])
           failures.push(`${path}: ${name} is ${JSON.stringify(tags[name])}, expected ${JSON.stringify(own[name])}`);
     }
-
-    if (failures.length) {
-      console.error(
-        `pages-without-db: ${failures.length} problem(s) without a reachable database. A page must not open it while it renders ` +
-          "(read figures in next.config.ts, as HOW_FACTS), and an answer link keeps the home page's preview (AGENTS.md, Pages and the database):\n" +
-          failures.map((f) => `  - ${f}`).join("\n"),
-      );
-      process.exit(1);
-    }
-
-    console.log(`pages-without-db: ${pages.length} pages answer without a reachable database, for a crawler and a browser, and answer links keep the home preview`);
   } finally {
     server.kill();
   }
+
+  if (failures.length) {
+    console.error(
+      `pages-without-db: ${failures.length} problem(s) without a reachable database. A page must not open it while it renders ` +
+        "(read figures in next.config.ts, as HOW_FACTS), and an answer link keeps the home page's preview (AGENTS.md, Pages and the database):\n" +
+        failures.map((f) => `  - ${f}`).join("\n"),
+    );
+    process.exit(1);
+  }
+
+  console.log(`pages-without-db: ${pageCount} pages answer without a reachable database, for a crawler and a browser, and answer links keep the home preview`);
 }
 
 if (import.meta.main) await main();

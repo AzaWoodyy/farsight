@@ -14,7 +14,7 @@ import { fallbackHub, fallbackIndex, parseCompetitionHub, parseCompetitionIndex 
 import { routeMetadata } from "../src/app/i18n/metadata";
 import { LEAGUES } from "../src/lib/domain/leagues";
 import { LOCALES } from "../src/lib/locale";
-import { countFranchiseTitles, dedupeSources, soleTitleLeader, standingsSummary } from "./competitions/build";
+import { countFranchiseTitles, dedupeSources, sliceAtTieBoundary, soleTitleLeader, standingsSummary } from "./competitions/build";
 import { expandPagePaths } from "./pages-without-db";
 
 test("curated competition catalog stays bounded, unique, and mapped to real leagues", () => {
@@ -223,11 +223,58 @@ test("countFranchiseTitles, soleTitleLeader, and standingsSummary stay consisten
   expect(soleTitleLeader(worldsLeaders)?.team).toBe(worldsLeaders[0]?.team);
 
   const tiedLeaders = countFranchiseTitles(
-    [{ winner: "Karmine Corp Blue" }, { winner: "Misfits Premier" }],
+    [
+      ...Array.from({ length: 3 }, () => ({ winner: "Karmine Corp Blue" })),
+      ...Array.from({ length: 3 }, () => ({ winner: "LDLC OL" })),
+      ...Array.from({ length: 3 }, () => ({ winner: "Misfits Premier" })),
+      ...Array.from({ length: 3 }, () => ({ winner: "Team-LDLC" })),
+      ...Array.from({ length: 2 }, () => ({ winner: "GamersOrigin" })),
+    ],
     franchises,
     {},
     {},
   );
 
   expect(soleTitleLeader(tiedLeaders)).toBeNull();
+  expect(tiedLeaders.map((l) => l.team)).toEqual(["Karmine Corp Blue", "LDLC OL", "Misfits Premier", "Team-LDLC", "GamersOrigin"]);
+
+  const lflSummary = standingsSummary("LFL", [{ year: 2019, winner: "LDLC OL" }, { year: 2026, winner: "Team-LDLC" }], tiedLeaders, "Team-LDLC");
+
+  expect(lflSummary.fr).toContain("Karmine Corp Blue (3), LDLC OL (3), Misfits Premier (3), Team-LDLC (3)");
+  expect(lflSummary.en).toContain("Karmine Corp Blue (3), LDLC OL (3), Misfits Premier (3), Team-LDLC (3)");
+
+  const worldsDominant = countFranchiseTitles(
+    [
+      ...Array.from({ length: 6 }, () => ({ winner: "T1" })),
+      { winner: "Bilibili Gaming" },
+      { winner: "Dplus Kia" },
+      { winner: "DRX" },
+      { winner: "EDward Gaming" },
+      { winner: "Fnatic" },
+    ],
+    franchises,
+    { T1: "t1.png" },
+    {},
+  );
+
+  expect(worldsDominant.map((l) => l.team)).toEqual(["T1"]);
+
+  const worldsSummary = standingsSummary("Worlds", [{ year: 2011, winner: "Fnatic" }, { year: 2026, winner: "T1" }], worldsDominant, "T1");
+
+  expect(worldsSummary.fr).toContain("Plus titré : T1 (6).");
+  expect(worldsSummary.en).toContain("Most titles: T1 (6).");
+
+  expect(
+    sliceAtTieBoundary(
+      [
+        { team: "RNG", titles: 3 },
+        { team: "Gen.G", titles: 2 },
+        { team: "T1", titles: 2 },
+        { team: "EDG", titles: 1 },
+        { team: "G2", titles: 1 },
+        { team: "JDG", titles: 1 },
+      ],
+      3,
+    ).map((l) => l.team),
+  ).toEqual(["RNG", "Gen.G", "T1"]);
 });
