@@ -48,4 +48,7 @@ next-env.d.ts
 
 # display lab fixtures (bun run lab:build)
 /public/lab-fixtures/
+
+# precomputed competition hub fixtures (bun run competitions:build)
+/src/app/competitions/.generated/
 .neon
