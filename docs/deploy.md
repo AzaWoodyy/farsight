@@ -87,6 +87,11 @@ publier une release qui porte un `ingame.jsonl.zst` (le fichier
 le CLI Vercel (`vercel deploy --prod`, build sur Vercel) :
 
 - après le succès de `PR CI` sur le SHA courant de `main` ;
+- chaque lundi à 07:17 UTC (après la mise à jour quotidienne de Postgres, pour
+  rafraîchir les chiffres statiques, les preuves de l'accueil, l'étude, les
+  fiches compétitions, le `lastmod` du sitemap et IndexNow ; sur un dépôt
+  public, GitHub désactive un cron après 60 jours sans activité, à réactiver
+  dans l'onglet **Actions** le cas échéant) ;
 - à la demande : **Actions** → **Deploy** → **Run workflow** sur `main`.
 
 Le job exige une CI réussie pour le commit exact qu'il déploie, déploie, puis

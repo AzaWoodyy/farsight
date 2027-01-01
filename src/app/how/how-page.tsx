@@ -6,11 +6,15 @@ import { readFacts } from "./facts";
 
 export function HowPage({ locale }: { locale: Locale }) {
   const { title, description, trail, toc } = HOW[locale];
-  const { dated, sections } = howContent(locale, readFacts());
+  const facts = readFacts();
+  const { dated, sections } = howContent(locale, facts);
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: howJsonLdScript(locale, title, description) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: howJsonLdScript(locale, title, description, facts.releaseDay ?? undefined) }}
+      />
       <ContentPage locale={locale} page="how" trail={trail} title={title} dated={dated} toc={toc} sections={sections} />
     </>
   );

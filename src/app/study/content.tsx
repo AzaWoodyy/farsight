@@ -5,6 +5,7 @@ import { englishIn, frenchIn, LEAGUES } from "@/lib/domain/leagues";
 import { YEAR_MIN } from "@/lib/domain/years";
 import { numberFormat, percent } from "@/lib/locale";
 import { type ContentSection, Ext } from "../content-page";
+import { competitionForLeague, competitionPath } from "../competitions/catalog";
 import { type Locale, PATHS } from "../i18n/locales";
 import { questionPath } from "../question-link";
 import { CC_BY_SA_URL, TEXT_LINK } from "../site-footer";
@@ -261,23 +262,29 @@ function SideTable({ locale, data }: { locale: Locale; data: StudyData }) {
           </tr>
         </thead>
         <tbody>
-          {data.side.leagues.map((row) => (
-            <tr key={row.name}>
-              <th scope="row" className={`${cell} whitespace-nowrap font-normal`}>
-                <span className="font-semibold">{row.short}</span>{" "}
-                <span className="hidden text-muted sm:inline">· {row.name}</span>
-              </th>
-              <td className={`${cell} whitespace-nowrap text-muted tabular-nums`}>
-                {row.yearMin}–{row.yearMax}
-              </td>
-              <td className={num}>{int(locale, row.games)}</td>
-              <td className={`${num} font-semibold text-blue`}>{pct(locale, row.blueWins, row.games)}</td>
-              <td className={`${num} text-red`}>{pct(locale, row.redWins, row.games)}</td>
-              <td className={cell}>
-                <SideBar blueShare={share(row.blueWins, row.games)} hasGames={row.games > 0} />
-              </td>
-            </tr>
-          ))}
+          {data.side.leagues.map((row) => {
+            const hub = competitionForLeague(row.name);
+
+            return (
+              <tr key={row.name}>
+                <th scope="row" className={`${cell} whitespace-nowrap font-normal`}>
+                  <span className="font-semibold">
+                    {hub ? <In href={competitionPath(locale, hub.slug)}>{row.short}</In> : row.short}
+                  </span>{" "}
+                  <span className="hidden text-muted sm:inline">· {row.name}</span>
+                </th>
+                <td className={`${cell} whitespace-nowrap text-muted tabular-nums`}>
+                  {row.yearMin}–{row.yearMax}
+                </td>
+                <td className={num}>{int(locale, row.games)}</td>
+                <td className={`${num} font-semibold text-blue`}>{pct(locale, row.blueWins, row.games)}</td>
+                <td className={`${num} text-red`}>{pct(locale, row.redWins, row.games)}</td>
+                <td className={cell}>
+                  <SideBar blueShare={share(row.blueWins, row.games)} hasGames={row.games > 0} />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
         <tfoot className="border-t border-line font-semibold">
           <tr>
@@ -627,19 +634,25 @@ function CoverageTables({ locale, data }: { locale: Locale; data: StudyData }) {
             </tr>
           </thead>
           <tbody>
-            {data.coverage.majorLeagues.map((row) => (
-              <tr key={row.name}>
-                <th scope="row" className={`${cell} font-normal`}>
-                  <span className="font-semibold">{row.short}</span>{" "}
-                  <span className="text-muted">· {row.name}</span>
-                </th>
-                <td className={num}>{int(locale, row.games)}</td>
-                <td className={`${num} ${row.ingame === 0 ? "font-semibold text-accent" : ""}`}>{int(locale, row.ingame)}</td>
-                <td className={`${num} ${row.ingame === 0 ? "text-accent" : "text-muted"}`}>
-                  {pct(locale, row.ingame, row.games)}
-                </td>
-              </tr>
-            ))}
+            {data.coverage.majorLeagues.map((row) => {
+              const hub = competitionForLeague(row.name);
+
+              return (
+                <tr key={row.name}>
+                  <th scope="row" className={`${cell} font-normal`}>
+                    <span className="font-semibold">
+                      {hub ? <In href={competitionPath(locale, hub.slug)}>{row.short}</In> : row.short}
+                    </span>{" "}
+                    <span className="text-muted">· {row.name}</span>
+                  </th>
+                  <td className={num}>{int(locale, row.games)}</td>
+                  <td className={`${num} ${row.ingame === 0 ? "font-semibold text-accent" : ""}`}>{int(locale, row.ingame)}</td>
+                  <td className={`${num} ${row.ingame === 0 ? "text-accent" : "text-muted"}`}>
+                    {pct(locale, row.ingame, row.games)}
+                  </td>
+                </tr>
+              );
+            })}
             {data.coverage.otherLeagues.games > 0 && (
               <tr>
                 <th scope="row" className={`${cell} font-normal text-muted`}>
@@ -810,9 +823,10 @@ function fr(rawData: StudyData | null): StudyContent {
               <MissingNotice locale="fr" />
             )}
             <p className="text-xs text-muted">
-              Les vainqueurs viennent des feuilles de match Leaguepedia, LPL comprise. Chaque ligne suit le nom officiel
-              de la ligue sur sa période, soit la LCK depuis 2016 et la LEC et les LCS depuis 2019. Les saisons OGN
-              Champions, EU LCS et NA LCS restent comptées dans le total global.
+              Les vainqueurs viennent des feuilles de match Leaguepedia, LPL comprise. Chaque ligne compte la ligue sous
+              son nom actuel (LCK depuis 2016, LEC et LCS depuis 2019 ; pour les LCS, la saison 2025 s&apos;est jouée
+              sous le nom LTA North et ne compte que dans le total global). Les fiches compétitions liées regroupent les
+              noms historiques (OGN Champions, EU LCS, NA LCS), ce qui explique de légers écarts sur les taux côté bleu.
             </p>
             <ExploreLinks
               locale="fr"
@@ -846,7 +860,7 @@ function fr(rawData: StudyData | null): StudyContent {
                     </>
                   ) : null}
                   {spread
-                    ? ` ${spread.points} points séparent les ${spread.count === 6 ? "six" : int("fr", spread.count)} éléments. L'${SOUL_NAMES.fr[spread.top.kind].toLowerCase()} arrive en tête à ${pct("fr", spread.top.wins, spread.top.games)}, contre ${pct("fr", spread.bottom.wins, spread.bottom.games)} pour l'${SOUL_NAMES.fr[spread.bottom.kind].toLowerCase()}.`
+                    ? ` Les ${spread.count === 6 ? "six" : int("fr", spread.count)} éléments s'échelonnent sur ${spread.points} points, de ${pct("fr", spread.bottom.wins, spread.bottom.games)} pour l'${SOUL_NAMES.fr[spread.bottom.kind].toLowerCase()} à ${pct("fr", spread.top.wins, spread.top.games)} pour l'${SOUL_NAMES.fr[spread.top.kind].toLowerCase()}.`
                     : ""}
                 </p>
                 <DragonSoulTable locale="fr" data={data} />
@@ -880,7 +894,11 @@ function fr(rawData: StudyData | null): StudyContent {
             <p className="text-xs text-muted">
               L&apos;âme revient à la première équipe à quatre dragons élémentaires depuis le patch 9.23, d&apos;après
               l&apos;évènement de chronologie ou le décompte des dragons. Les parties où l&apos;âme est attribuée sans
-              élément connu restent dans « Toutes âmes confondues » et sortent du détail par élément.
+              élément connu restent dans « Toutes âmes confondues » et sortent du détail par élément. Un écart d&apos;un
+              point ou moins entre éléments voisins peut relever du bruit d&apos;échantillonnage : cet ordre ne classe
+              pas la force des âmes. Les âmes hextech et chemtech ont aussi été ajoutées plus tard que les quatre
+              premières, donc sur des périodes différentes. Ces taux ne prouvent pas une cause : décrocher une âme ou un
+              dragon ancestral reflète souvent une avance déjà prise.
             </p>
             <ExploreLinks
               locale="fr"
@@ -1120,9 +1138,10 @@ function en(rawData: StudyData | null): StudyContent {
               <MissingNotice locale="en" />
             )}
             <p className="text-xs text-muted">
-              Game winners come from Leaguepedia scoreboards, including the LPL. Each row covers that league&apos;s
-              official era, with LCK from 2016 and LEC and LCS from 2019. Historical OGN Champions, EU LCS and NA LCS
-              seasons stay in the overall total.
+              Game winners come from Leaguepedia scoreboards, including the LPL. Each row counts the league under its
+              current name (LCK from 2016, LEC and LCS from 2019; for the LCS, the 2025 season was played as LTA North
+              and counts only in the overall total). The linked competition hubs combine historical predecessors (OGN
+              Champions, EU LCS, NA LCS), which explains slight differences in blue-side rates.
             </p>
             <ExploreLinks
               locale="en"
@@ -1156,7 +1175,7 @@ function en(rawData: StudyData | null): StudyContent {
                     </>
                   ) : null}
                   {spread
-                    ? ` The ${spread.count === 6 ? "six" : int("en", spread.count)} elements are ${spread.points} points apart. ${SOUL_NAMES.en[spread.top.kind]} leads at ${pct("en", spread.top.wins, spread.top.games)}, and ${SOUL_NAMES.en[spread.bottom.kind]} is lowest at ${pct("en", spread.bottom.wins, spread.bottom.games)}.`
+                    ? ` The ${spread.count === 6 ? "six" : int("en", spread.count)} elements span ${spread.points} points, from ${pct("en", spread.bottom.wins, spread.bottom.games)} for ${SOUL_NAMES.en[spread.bottom.kind]} to ${pct("en", spread.top.wins, spread.top.games)} for ${SOUL_NAMES.en[spread.top.kind]}.`
                     : ""}
                 </p>
                 <DragonSoulTable locale="en" data={data} />
@@ -1190,7 +1209,10 @@ function en(rawData: StudyData | null): StudyContent {
             <p className="text-xs text-muted">
               A dragon soul goes to the first team with four elemental dragons from patch 9.23 onward, read from the
               timeline soul event or dragon count. Games with an unrecorded soul element stay in &quot;All dragon
-              souls&quot; and are left out of per-element rows.
+              souls&quot; and are left out of per-element rows. Gaps of a point or less between neighbouring elements
+              can be sampling noise, so the order is not a ranking of soul strength. Hextech and Chemtech souls were
+              also added later than the original four, so their samples span different periods. These rates do not prove
+              a cause: securing a soul or Elder Dragon often reflects a lead the team already built.
             </p>
             <ExploreLinks
               locale="en"

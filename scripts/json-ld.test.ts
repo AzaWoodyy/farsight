@@ -92,12 +92,18 @@ test("how-it-works JSON-LD links WebPage and BreadcrumbList to the locale app an
     expect(raw).toContain("\\u003cscript>");
     expect(raw).not.toContain("FAQPage");
     expect(raw).not.toContain("SearchAction");
+    expect(raw).not.toContain("dateModified");
     expect(page?.["@id"]).toBe(app?.softwareHelp?.["@id"]);
     expect(page?.isPartOf).toEqual({ "@id": "https://askfarsight.com/#website" });
     expect(page?.about).toEqual({ "@id": `https://askfarsight.com/#app-${locale}` });
     expect(breadcrumb?.["@id"]).toBeTruthy();
     expect(page?.breadcrumb?.["@id"]).toBe(breadcrumb?.["@id"]);
     expect(breadcrumb?.itemListElement?.map((i) => i.position)).toEqual([1, 2]);
+
+    const datedDoc = parse(howJsonLdScript(locale, "How", "Description", "2027-01-01"));
+    const datedPage = datedDoc["@graph"].find((n) => n["@type"] === "WebPage");
+
+    expect(datedPage?.dateModified).toBe("2027-01-01");
   }
 });
 
