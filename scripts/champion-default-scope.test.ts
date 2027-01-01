@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
+import { MockLanguageModelV4 } from "ai/test";
+import * as llm from "../src/lib/agent/llm";
 import { withLocale } from "../src/lib/agent/messages";
-import { routeQuestion, toolPlan } from "../src/lib/agent/query";
+import { buildQuery, routeQuestion, toolPlan } from "../src/lib/agent/query";
 import { execute } from "../src/lib/agent/run";
 import { bindTool } from "../src/lib/agent/tools";
 import type { Entities } from "../src/lib/agent/types";
@@ -113,4 +115,36 @@ test("a champion played at Worlds keeps the Worlds by default", async () => {
   expect(out.plan.tool?.call.input).toMatchObject({ league: WORLDS });
   expect(out.notes).toEqual(["Aucune compétition précisée : recherche sur les Worlds."]);
   expect(out.answer).toMatchObject({ title: "Azir — Worlds", totals: { picks: 1, games: 1 } });
+});
+
+test.each([[null, []], [WORLDS, ["Aucune compétition précisée : recherche sur les Worlds."]]])("the note on the default competition follows the competition the model picks (%p)", async (league, notes) => {
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "tool-call", toolCallId: "1", toolName: "champion_event_stats", input: JSON.stringify({ champion: "Akshan", league, yearFrom: null, yearTo: null, focus: null }) }],
+      finishReason: { unified: "tool-calls", raw: "tool_calls" },
+      usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
+      warnings: [],
+    }),
+  });
+
+  const real = { ...llm };
+
+  await mock.module("../src/lib/agent/llm", () => ({ ...real, getLlm: () => ({ model, id: "mock" }) }));
+  const db = await testDb();
+
+  try {
+    await seed(db);
+    const entities = about("Akshan");
+    const route = await routeQuestion("akshan", entities, await readSchema(db), COVERAGE);
+
+    if (route.kind !== "tool") throw new Error(`routed to ${route.kind}`);
+    const built = await buildQuery({ db, question: "akshan", entities, route: { ...route, confidence: 0.5 } });
+
+    expect(built?.level).toBe("llm");
+    expect(built?.result.plan?.tool?.call.input).toMatchObject({ league });
+    expect(built?.result.notes).toEqual(notes);
+  } finally {
+    await db.close();
+    await mock.module("../src/lib/agent/llm", () => real);
+  }
 });

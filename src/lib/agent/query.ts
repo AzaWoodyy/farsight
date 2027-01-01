@@ -1474,7 +1474,8 @@ const llmRouter: Decider<BuildInput, BuildResult> = {
     if (!call) return null;
     const said = msg().route.modelSays(llm.id, `${picked.tool}(${JSON.stringify(picked.input)})`);
     const scoped = inQuestionSplit(call, entities);
-    const routeNotes = route.kind === "tool" && route.call.tool === call.tool ? route.notes : [];
+    const everywhere = "league" in scoped.call.input && scoped.call.input.league === null;
+    const routeNotes = route.kind === "tool" && route.call.tool === call.tool ? route.notes.filter((n) => !everywhere || n !== msg().route.noLeagueWorldsSearch) : [];
 
     return {
       result: { plan: toolPlan(await bindTool(db, scoped.call), 1), notes: [...routeNotes, ...scoped.notes] },

@@ -12,3 +12,4 @@ The agent self-corrects when a tool's plan query returns no row, by trying the t
 - `gameTimeline.relaxations` drops nothing when no team is named: without a team, removing the phase or the year would show an unrelated game.
 - `series.relaxations`: two teams that did not meet in the phase asked get their series of the period, only when a period is given (a year keeps the list short); one team that did not reach the phase gets the phase itself without the team.
 - `gameRecords.relaxations` does not drop the league for a Riot-data metric: a competition without Riot data has no lane figure, and another competition's records would answer another question.
+- `championEventStats.relaxations` drops the competition only when the question named none (`entities.league` is null), and before the period, which the visitor did ask for. "Akshan aux Worlds" answers that there is no game; "akshan" shows every competition.
