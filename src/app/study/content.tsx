@@ -894,10 +894,11 @@ function fr(rawData: StudyData | null): StudyContent {
             <p className="text-xs text-muted">
               L&apos;âme revient à la première équipe à quatre dragons élémentaires depuis le patch 9.23, d&apos;après
               l&apos;évènement de chronologie ou le décompte des dragons. Les parties où l&apos;âme est attribuée sans
-              élément connu restent dans « Toutes âmes confondues » et sortent du détail par élément. Les faibles écarts
-              entre éléments tiennent au bruit d&apos;échantillonnage, et les âmes hextech et chemtech ont été ajoutées
-              plus tard que les quatre premières, donc sur des périodes différentes. Ces taux ne prouvent pas une
-              cause : décrocher une âme ou un dragon ancestral reflète souvent une avance déjà prise.
+              élément connu restent dans « Toutes âmes confondues » et sortent du détail par élément. Un écart d&apos;un
+              point ou moins entre éléments voisins peut relever du bruit d&apos;échantillonnage : cet ordre ne classe
+              pas la force des âmes. Les âmes hextech et chemtech ont aussi été ajoutées plus tard que les quatre
+              premières, donc sur des périodes différentes. Ces taux ne prouvent pas une cause : décrocher une âme ou un
+              dragon ancestral reflète souvent une avance déjà prise.
             </p>
             <ExploreLinks
               locale="fr"
@@ -1208,10 +1209,10 @@ function en(rawData: StudyData | null): StudyContent {
             <p className="text-xs text-muted">
               A dragon soul goes to the first team with four elemental dragons from patch 9.23 onward, read from the
               timeline soul event or dragon count. Games with an unrecorded soul element stay in &quot;All dragon
-              souls&quot; and are left out of per-element rows. Narrow gaps between elements fall within sampling noise,
-              and Hextech and Chemtech souls were added later than the original four, so their samples span different
-              periods. These rates do not prove a cause: securing a soul or Elder Dragon often reflects a lead the team
-              already built.
+              souls&quot; and are left out of per-element rows. Gaps of a point or less between neighbouring elements
+              can be sampling noise, so the order is not a ranking of soul strength. Hextech and Chemtech souls were
+              also added later than the original four, so their samples span different periods. These rates do not prove
+              a cause: securing a soul or Elder Dragon often reflects a lead the team already built.
             </p>
             <ExploreLinks
               locale="en"
