@@ -1,6 +1,6 @@
 # Answer card: what it draws and how it is remembered
 
-The card of a link preview (`src/lib/agent/share.ts`) is built from a finished answer by `cardOf` and remembered per question by `rememberCard`, so that the page's metadata, its image and every crawler opening the same link share one pipeline run.
+The card and server-rendered answer of a link (`src/lib/agent/share.ts`) are built from a finished `rulesOnly` answer by `cardOf` and remembered per question via `shareAnswer` (which `shareCard` reads from) and `rememberCard`, so that the page's metadata, its body, its image and repeated crawlers opening the same link share the same eligibility rules and 5-minute in-memory cache.
 
 ## Rules
 

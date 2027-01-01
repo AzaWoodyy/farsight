@@ -1,17 +1,27 @@
 # Farsight
 
-> Farsight (askfarsight.com) answers natural-language questions about professional League of Legends (LoL) esports: Worlds, MSI, LCK, LPL, LEC, LCS and other leagues. Each answer is a table with a one-sentence summary and links to its Leaguepedia source pages. The site is free, in French and in English.
+> Farsight (askfarsight.com) is a free League of Legends (LoL) esports research site with no account required. It covers professional matches since 2011 across Worlds, MSI, First Stand, EWC, LCK, LPL, LEC, LCS, LFL, LFL Div 2, EMEA Masters, CBLOL, LCP, LTA, SuperLiga/LES, LCK CL and more, updated daily. Each answer returns a sortable table, a one-sentence summary and links to its Leaguepedia source pages, in French and English.
 
-Farsight is an esports research website. Its name comes from the Farsight Alteration trinket of League of Legends, but it isn't an in-game item or tool, and it isn't endorsed by Riot Games. It is a free personal project by Enzo Neault, with its code public under the MIT license: [github.com/AzaWoodyy/farsight](https://github.com/AzaWoodyy/farsight).
+Farsight is a free personal project by Enzo Neault (open-source under the MIT license: [github.com/AzaWoodyy/farsight](https://github.com/AzaWoodyy/farsight)). Its name comes from the Farsight Alteration trinket in League of Legends, but it is neither an in-game item or tool nor affiliated with Riot Games or any unrelated organization named Farsight.
 
-A question can be put in the address: `https://askfarsight.com/?q=<question>` (French page) or `https://askfarsight.com/en?q=<question>` (English page). Questions are understood in both languages on either page.
+A question can be placed in the URL: `https://askfarsight.com/?q=<question>` (French) or `https://askfarsight.com/en?q=<question>` (English). Questions work in both languages on either page, free and without an account.
 
 ## Pages
 
 - [Farsight (français)](https://askfarsight.com): ask a question in French
 - [Farsight (English)](https://askfarsight.com/en): ask a question in English
-- [How Farsight works](https://askfarsight.com/en/how-it-works): the four steps behind an answer, the data and its limits
+- [How Farsight works](https://askfarsight.com/en/how-it-works): the four steps behind an answer, the data, daily updates and limits
 - [Comment Farsight fonctionne](https://askfarsight.com/comment-ca-marche): the same page in French
+- [Compare LoL esports stat tools](https://askfarsight.com/en/compare): Farsight vs Leaguepedia, gol.gg, Oracle's Elixir and DPM.lol
+- [Comparatif des outils de stats LoL](https://askfarsight.com/comparatif): the same comparison in French
+- [Empirical study of pro LoL Riot game data](https://askfarsight.com/en/study): blue vs red side win rates, dragon souls, Elder Dragon, gold leads at 15 min and first objectives
+- [Étude empirique sur les données Riot](https://askfarsight.com/etude): the same study in French
+
+## Coverage (since 2011, updated daily)
+
+- International: Worlds (World Championship), MSI (Mid-Season Invitational), First Stand, EWC (Esports World Cup)
+- Major leagues: LCK (and OGN Champions, KeSPA Cup), LPL, LEC (and EU LCS), LCS (and NA LCS)
+- Regional and tier-2 leagues: LFL, LFL Div 2, EMEA Masters (and EU Masters), SuperLiga/LES (LVP SuperLiga, SuperLiga Orange, LES, SuperLiga 2nd Division), LCK CL (and Challengers Korea, LCK AS), CBLOL, LCP, PCS, VCS, LJL, LTA (LTA North, LTA South)
 
 ## Example questions
 
@@ -21,9 +31,9 @@ A question can be put in the address: `https://askfarsight.com/?q=<question>` (F
 
 ## Data
 
-- [Leaguepedia](https://lol.fandom.com): match results, drafts and game statistics, CC BY-SA 3.0
+- Updated daily at 05:23 UTC from [Leaguepedia](https://lol.fandom.com) (match results, drafts, scoreboards and standings, CC BY-SA 3.0) and Riot match files hosted on Leaguepedia (in-game stats and timelines)
 - Riot Data Dragon: champion, item and rune names and icons
-- In-game statistics are missing for the LPL; Farsight says so instead of guessing
+- In-game statistics are missing for the LPL; Farsight reports that gap instead of guessing
 
 ## Optional
 

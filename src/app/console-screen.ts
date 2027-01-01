@@ -1,4 +1,4 @@
-import type { AgentUIMessage } from "@/lib/agent/types";
+import type { AgentUIMessage, Answer, StepPart } from "@/lib/agent/types";
 import type { ChatState } from "./chat-engine";
 
 export type Question = { text: string; sessionId: string; restored?: AgentUIMessage[] };
@@ -20,6 +20,28 @@ export type ScreenEvent =
 
 export const HOME: Screen = { kind: "home" };
 
+export function initialMessages(question: string, answer: Answer, steps: StepPart[] = []): AgentUIMessage[] {
+  return [
+    { id: "initial-question", role: "user", parts: [{ type: "text", text: question }] },
+    {
+      id: "initial-answer",
+      role: "assistant",
+      parts: [...steps.map((part) => ({ type: "data-step" as const, id: part.step, data: part })), { type: "data-answer", id: "answer", data: answer }],
+    },
+  ];
+}
+
+export function initialScreen(initial?: { question: string; answer: Answer; steps?: StepPart[] }): Screen {
+  if (!initial) return HOME;
+  const messages = initialMessages(initial.question, initial.answer, initial.steps);
+
+  return {
+    kind: "question",
+    question: { text: initial.question, sessionId: "", restored: messages },
+    chat: { messages, status: "ready", error: undefined },
+  };
+}
+
 export function screenAfter(screen: Screen, event: ScreenEvent): Screen {
   switch (event.type) {
     case "asked":
@@ -31,7 +53,7 @@ export function screenAfter(screen: Screen, event: ScreenEvent): Screen {
     case "modules_loaded":
       return screen.kind === "load_failed" ? { kind: "question", question: screen.question, chat: IDLE } : screen;
     case "modules_failed":
-      return screen.kind === "question" ? { kind: "load_failed", question: screen.question } : screen;
+      return screen.kind === "question" && isRunning(screen) ? { kind: "load_failed", question: screen.question } : screen;
     case "home":
       return HOME;
   }

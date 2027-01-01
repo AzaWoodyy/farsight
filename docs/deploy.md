@@ -97,7 +97,9 @@ navigateur. Elle est posée à Neon par « Postgres update ».
 Enfin, `bun run indexnow` envoie à IndexNow (`api.indexnow.org`, relayé à Bing,
 Yandex, Seznam, Naver) toutes les pages de `sitemap.xml`. La clé est publique par
 construction : `INDEXNOW_KEY` (`src/app/brand/site.ts`) et le fichier
-`public/<clé>.txt` qui la prouve, vérifié par le script avant l'envoi. Le site n'a
+`public/<clé>.txt` qui la prouve, vérifié par le script avant l'envoi. Juste après
+`vercel deploy`, le fichier peut encore répondre 404 quelques secondes : le script
+relit le sitemap et la clé jusqu'à six fois, à 10 s d'écart. Le site n'a
 que quelques pages, toutes soumises à chaque déploiement : un refus d'IndexNow
 s'affiche dans le job sans le faire échouer.
 
@@ -448,7 +450,7 @@ Versionnés dans `vercel.json`, rien à saisir dans le dashboard :
 - Framework `nextjs`, installation `bun install --frozen-lockfile`, build
   `bun run build`.
   Node 26.x vient de `engines.node` dans `package.json`.
-- Région des fonctions `cdg1` (Paris). Le plan Hobby n'en autorise qu'une.
+- Région des fonctions `fra1` (Francfort). Le plan Hobby n'en autorise qu'une.
 - `git.deploymentEnabled: false` : même si le dépôt est connecté au projet,
   l'intégration Git ne déploie rien. La production est déployée par le
   workflow « Deploy » avec le CLI, les previews à la main (`vercel deploy`).
@@ -469,8 +471,8 @@ Versionnés dans `vercel.json`, rien à saisir dans le dashboard :
 | `OPENROUTER_MODEL` | modèle (défaut `anthropic/claude-haiku-5.5`) | non | runtime | facultatif |
 | `R2_ACCOUNT_ID`, `R2_BUCKET` | compte et bucket R2 des JSON Riot (timeline d'une partie) | non | runtime | Production, Preview |
 | `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY` | token R2 **Object Read only**, bucket `lolesport-games` seulement | oui, Sensitive | runtime | Production, Preview |
-| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | clés du projet Langfuse (traçage des questions) ; sans les trois variables `LANGFUSE_*` obligatoires, rien n'est tracé | secrète : oui, Sensitive ; publique : non | runtime | Production |
-| `LANGFUSE_BASE_URL` | région du projet Langfuse : `https://cloud.langfuse.com` (UE) | non | runtime | Production |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | clés du projet Langfuse (traçage des questions) ; sans les trois variables `LANGFUSE_*` obligatoires, rien n'est tracé | secrète : oui, Sensitive ; publique : non | runtime | Production, Preview |
+| `LANGFUSE_BASE_URL` | région du projet Langfuse : `https://cloud.langfuse.com` (UE) | non | runtime | Production, Preview |
 | `LANGFUSE_SAMPLE_RATE` | part des questions tracées, de 0 à 1 (défaut 1) | non | runtime | facultatif |
 | `CLERK_SECRET_KEY` | clé secrète de l'instance Clerk (comptes de la conversation) | oui, Sensitive | build et runtime | Production (instance de production), Preview (instance de développement) |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | clé publique de la même instance ; l'hôte Clerk des en-têtes de sécurité de `/chat` en est tiré | non | build et runtime | comme `CLERK_SECRET_KEY` |
@@ -495,8 +497,7 @@ ajoutées, changées ou retirées, redéployer.
 
 La base Neon, ses rôles, `DATABASE_URL` sur Vercel et les secrets
 `NEON_DATABASE_OWNER_URL` / `NEON_DATABASE_URL` / `R2_*` du workflow « Postgres
-update » sont décrits dans `docs/postgres.md`. `DATA_GITHUB_TOKEN` et
-`DATA_RELEASE` ne servent plus : les retirer du projet Vercel.
+update » sont décrits dans `docs/postgres.md`.
 
 ### 0 bis. Secrets du workflow « Deploy »
 
@@ -592,10 +593,11 @@ clé plafonnée à 0 $ doit produire la note « quota épuisé » dans la répon
 ### 4. Traçage Langfuse
 
 Projet Langfuse Cloud (plan Hobby : 50 000 unités par mois, 30 jours de
-rétention, 2 utilisateurs), région UE. Dans Vercel, environnement Production :
+rétention, 2 utilisateurs), région UE. Dans Vercel, en Production et en Preview :
 `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (Sensitive) et
-`LANGFUSE_BASE_URL=https://cloud.langfuse.com`, puis redéployer. Ne pas les
-mettre en Preview : les essais y resteraient hors des traces de production.
+`LANGFUSE_BASE_URL=https://cloud.langfuse.com`, puis redéployer. Une preview
+trace sous l'environnement `preview` : filtrer sur **Environment** dans Langfuse
+sépare ces essais des traces de production.
 
 Ce qui part chez Langfuse, une trace `answer-question` par question :
 

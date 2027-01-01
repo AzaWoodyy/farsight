@@ -1,5 +1,5 @@
 import { chatConfigured } from "@/lib/auth/chat-config";
-import { AgentConsole } from "./agent-console";
+import { AgentConsole, type InitialAnswer } from "./agent-console";
 import { jsonLdScript } from "./brand/json-ld";
 import { HomeCoverage } from "./home-coverage";
 import { HomeProofsView } from "./home-proofs";
@@ -10,7 +10,7 @@ import type { Locale } from "./i18n/locales";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
-export function HomePage({ locale }: { locale: Locale }) {
+export function HomePage({ locale, initial }: { locale: Locale; initial?: InitialAnswer }) {
   const proofs = readProofs();
 
   return (
@@ -20,6 +20,7 @@ export function HomePage({ locale }: { locale: Locale }) {
       <main id="main" tabIndex={-1} className="pb-8 outline-none">
         <AgentConsole
           locale={locale}
+          initial={initial}
           proof={proofs && <HomeProofsView locale={locale} proofs={proofs} />}
           coverage={process.env.HOW_FACTS && <HomeCoverage locale={locale} facts={readFacts()} />}
           below={<HomeExamples />}

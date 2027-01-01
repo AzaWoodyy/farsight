@@ -137,7 +137,7 @@ One file per decision area, numbered in the order they were written down. The co
 - [Theme switch: a wipe line over a view transition, right before hydration](0099-theme-toggle-wipe.md)
 - [zod runs jitless in the browser](0100-zod-jitless-client.md)
 - [Vercel Analytics and Speed Insights: the React components, in production only](0101-vercel-analytics-components.md)
-- [Structured data of the home page](0102-site-structured-data.md)
+- [Structured data of the site](0102-site-structured-data.md)
 - [Metadata, hreflang, sitemap dates and robots](0103-search-metadata-and-sitemap.md)
 - [Display lab: stable variant ids and a made-up trace](0104-display-lab-fixtures.md)
 - [The fallback of Geist Mono is a monospaced font of the same width](0126-font-fallback-metrics.md)

@@ -10,7 +10,6 @@ import { CC_BY_SA_URL, TEXT_LINK } from "../site-footer";
 import type { Facts } from "./facts";
 
 const AUTHOR_URL = "https://www.enzoneault.dev";
-const RELEASES_URL = `${SITE.repo}/releases`;
 const LEAGUEPEDIA_URL = "https://lol.fandom.com";
 const DDRAGON_URL = "https://developer.riotgames.com/docs/lol#data-dragon";
 const OPENROUTER_URL = "https://openrouter.ai";
@@ -110,7 +109,7 @@ function fr(facts: Facts): How {
   const released = facts.releaseDay ? day("fr", facts.releaseDay) : null;
 
   return {
-    dated: released ? `Données du ${released}.` : "Données mises à jour chaque semaine.",
+    dated: released ? `Données du ${released}.` : "Données mises à jour chaque jour.",
     sections: [
       {
         id: "projet",
@@ -309,14 +308,14 @@ function fr(facts: Facts): How {
               autres jeux, et tout ce qui précède {YEAR_MIN}.
             </li>
             <li>
-              <strong>Le direct.</strong> La base est refaite une fois par semaine : un match joué hier peut manquer.
+              <strong>Le direct.</strong> La base est mise à jour chaque jour à 05 h 23 UTC : un match en cours ou joué aujourd&apos;hui peut manquer.
             </li>
             <li>
               <strong>Ce que la base ne contient pas.</strong> Les MVP, par exemple, ou tout ce qui se passe hors des
               matchs : transferts, salaires, audiences, parties classées.
             </li>
             <li>
-              <strong>Le fil de la conversation.</strong> Chaque question est lue seule : « et en 2023 ? » ne reprend
+              <strong>Le fil de la conversation sur l&apos;accueil.</strong> Sur la page d&apos;accueil, chaque question est lue seule : « et en 2023 ? » ne reprend
               pas la précédente. Les questions de suivi proposées sont complètes pour cette raison.
             </li>
             <li>
@@ -332,9 +331,8 @@ function fr(facts: Facts): How {
         body: (
           <>
             <p>
-              Un traitement relit Leaguepedia, télécharge les fichiers Riot des nouvelles parties et recharge la base,
-              que le site lit aussitôt, sans redéploiement. Chaque lundi, la base est aussi publiée dans les{" "}
-              <Ext href={RELEASES_URL}>releases du dépôt</Ext>.
+              Chaque jour à 05 h 23 UTC, un traitement relit Leaguepedia, télécharge les fichiers Riot des nouvelles
+              parties et recharge la base Postgres chez Neon, que le site lit aussitôt, sans redéploiement.
             </p>
             {released && (
               <p>
@@ -353,7 +351,7 @@ function en(facts: Facts): How {
   const released = facts.releaseDay ? day("en", facts.releaseDay) : null;
 
   return {
-    dated: released ? `Data as of ${released}.` : "Data updated every week.",
+    dated: released ? `Data as of ${released}.` : "Data updated daily.",
     sections: [
       {
         id: "project",
@@ -543,7 +541,7 @@ function en(facts: Facts): How {
               games, and everything before {YEAR_MIN}.
             </li>
             <li>
-              <strong>Live results.</strong> The database is rebuilt once a week: a match played yesterday may be
+              <strong>Live results.</strong> The database is updated daily at 05:23 UTC: a match in progress or played today may be
               missing.
             </li>
             <li>
@@ -551,7 +549,7 @@ function en(facts: Facts): How {
               outside the matches: transfers, salaries, viewership, ranked games.
             </li>
             <li>
-              <strong>The thread of a conversation.</strong> Each question is read on its own: “and in 2023?” does not
+              <strong>Conversation history on the home page.</strong> On the home page, each question is read on its own: “and in 2023?” does not
               pick up the previous one. That is why the suggested follow-up questions are complete ones.
             </li>
             <li>
@@ -567,9 +565,8 @@ function en(facts: Facts): How {
         body: (
           <>
             <p>
-              A job rereads Leaguepedia, downloads the Riot files of the new games and reloads the database, which the
-              site reads at once, without a redeployment. Every Monday, the database is also published in the{" "}
-              <Ext href={RELEASES_URL}>repository&apos;s releases</Ext>.
+              Every day at 05:23 UTC, a job rereads Leaguepedia, downloads the Riot files of the new games and reloads
+              the Postgres database on Neon, which the site reads at once, without a redeployment.
             </p>
             {released && (
               <p>

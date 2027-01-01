@@ -151,7 +151,7 @@ export type ChampionFocus = (typeof CHAMPION_FOCUS)[number];
 
 export const ChampionStatsInput = z.object({
   champion: z.string().min(1).describe("Champion name (Ahri, Lee Sin, Kai'Sa...)"),
-  league: League,
+  league: League.nullable().describe("The competition. World Championship when the question names none; null only when it asks for every competition"),
   ...Period,
   focus: z.enum(CHAMPION_FOCUS).nullable().default(null).describe("What the question is about, when it names one: the champion's items, runes or summoner spells. The profile shows that part first."),
 });
@@ -1753,7 +1753,7 @@ const unitEn = (unit: string | undefined) => (unit === " %" ? "%" : (unit ?? "")
 function championScope(input: ChampionStatsInput, params: Params): string {
   params.champion = input.champion;
 
-  return `gp.champion = :champion AND ${leagueFilter("gp.league", input, params)} AND gp.stage IN (${COMPETITION_STAGES}) ${periodFilter("gp.year", input, params)}`;
+  return `gp.champion = :champion AND ${competitionScope("gp", input, params)}`;
 }
 
 const CHAMPION_AVERAGES = [
@@ -2010,20 +2010,17 @@ const championEventStats: ToolDef<ChampionStatsInput> = {
   plan: async (_db, input) => {
     const params: Params = {};
 
-    Object.assign(params, { champion: input.champion });
-
     return {
       params,
       sql: tidy(`WITH ev AS (
   SELECT g.game_id, g.year, g.league_short, g.event_page, g.tournament, g.played_at
   FROM v_games g
-  WHERE ${leagueFilter("g.league", input, params)} AND g.stage IN (${COMPETITION_STAGES})
-    ${periodFilter("g.year", input, params)}
+  WHERE ${competitionScope("g", input, params)}
 ),
 picks AS (
   SELECT gp.game_id, gp.win, gp.player
   FROM v_game_players gp
-  WHERE gp.champion = :champion AND ${leagueFilter("gp.league", input, params)} AND gp.stage IN (${COMPETITION_STAGES})
+  WHERE ${championScope(input, params)}
 ),
 bans AS (
   SELECT DISTINCT d.game_id FROM v_draft d WHERE d.champion = :champion AND d.kind = 'ban'
@@ -2046,12 +2043,28 @@ HAVING COUNT(p.game_id) + COUNT(b.game_id) > 0
 ORDER BY ev.year NULLS FIRST, MIN(ev.played_at) NULLS FIRST, ev.event_page`),
     };
   },
-  relaxations: (input) => {
-    if (!hasPeriod(input)) return [];
-    const { yearFrom: from, yearTo: to } = input;
-    const when = from != null && from === to ? say(`en ${from}`, `in ${from}`) : from != null && to != null ? say(`entre ${from} et ${to}`, `between ${from} and ${to}`) : from != null ? say(`depuis ${from}`, `since ${from}`) : say(`jusqu'en ${to}`, `until ${to}`);
+  relaxations: (input, entities) => {
+    const out: Relaxation<ChampionStatsInput>[] = [];
+    const neither = (where: string) => say(`${input.champion} n'a été ni pické ni banni ${where} (qualifications exclues)`, `${input.champion} was neither picked nor banned ${where} (qualifiers excluded)`);
 
-    return [{ ...noPeriod(input, say("toutes les éditions", "every edition")), note: say(`${input.champion} n'a été ni pické ni banni ${when} dans cette compétition (qualifications exclues) : affichage de toutes les éditions.`, `${input.champion} was neither picked nor banned ${when} in this competition (qualifiers excluded): showing every edition.`) }];
+    if (input.league && !entities.league) {
+      const short = LEAGUES.find((l) => l.name === input.league)?.short ?? input.league;
+
+      out.push({
+        key: "league",
+        input: { ...input, league: null },
+        note: neither(scopeLabel(short, input)) + say(" : affichage de toutes les compétitions.", ": showing all competitions."),
+        reason: say("filtre de compétition retiré", "competition filter removed"),
+      });
+    }
+
+    if (hasPeriod(input)) {
+      const where = `${scopeLabel(null, input)} ${input.league ? say("dans cette compétition", "in this competition") : say("toutes compétitions confondues", "across all competitions")}`;
+
+      out.push({ ...noPeriod(input, say("toutes les éditions", "every edition")), note: neither(where) + say(" : affichage de toutes les éditions.", ": showing every edition.") });
+    }
+
+    return out;
   },
   format: async (db, input, sqlRows): Promise<ToolOutput> => {
     const raw = z.array(ChampionStatsRow).parse(sqlRows);
@@ -2078,7 +2091,7 @@ ORDER BY ev.year NULLS FIRST, MIN(ev.played_at) NULLS FIRST, ev.event_page`),
     const playerLine = (p: ChampionPlayer) => say(`${p.player} (${p.games} partie${p.games > 1 ? "s" : ""}, ${pct(p.wins, p.games)} % de victoires, KDA ${frNumber(p.kda)})`, `${p.player} (${p.games} game${p.games === 1 ? "" : "s"}, ${pct(p.wins, p.games)}% wins, KDA ${frNumber(p.kda)})`);
 
     const facts =
-      say(`${input.champion} ${inLeague(league)} (${yearSpan(years)}) : ${picks} picks et ${bans} bans `, `${input.champion} ${inLeague(league)} (${yearSpan(years)}): ${picks} picks and ${bans} bans `) +
+      say(`${input.champion} ${inLeague(league) || "toutes compétitions confondues"} (${yearSpan(years)}) : ${picks} picks et ${bans} bans `, `${input.champion} ${inLeague(league) || "across all competitions"} (${yearSpan(years)}): ${picks} picks and ${bans} bans `) +
       say(`sur les ${games} parties du périmètre${scopeYears} (présence ${pct(picks + bans, games)} %), ${wins} victoires pour ${picks - wins} défaites `, `over the ${games} games of the scope${scopeYears} (presence ${pct(picks + bans, games)}%), ${wins} wins for ${picks - wins} losses `) +
       say(`(${pct(wins, picks)} % de victoires)`, `(${pct(wins, picks)}% wins)`) +
       (picks ? `, KDA ${frNumber(profile.kda)}. ${averagesFacts(profile)}` : ".") +
@@ -2114,7 +2127,7 @@ ORDER BY ev.year NULLS FIRST, MIN(ev.played_at) NULLS FIRST, ev.event_page`),
       ],
       followUps: [
         say(`Champions les plus joués ${inLeague(league) || "aux Worlds"}${hasPeriod(input) ? ` ${input.yearFrom ?? ""}`.trimEnd() : ""}`, `Most played champions ${inLeague(league) || "at Worlds"}${hasPeriod(input) ? ` ${input.yearFrom ?? ""}`.trimEnd() : ""}`),
-        ...profile.players.slice(0, 2).map((p) => say(`Résultats de ${p.player} ${league === "Worlds" ? "à tous les Worlds" : inLeague(league)}`, `${p.player}'s results ${league === "Worlds" ? "at every Worlds" : inLeague(league)}`)),
+        ...profile.players.slice(0, 2).map((p) => say(`Résultats de ${p.player} ${league === "Worlds" ? "à tous les Worlds" : inLeague(league)}`.trimEnd(), `${p.player}'s results ${league === "Worlds" ? "at every Worlds" : inLeague(league)}`.trimEnd())),
       ],
       totals: {
         picks,

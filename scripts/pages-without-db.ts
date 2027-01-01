@@ -11,8 +11,20 @@ const ANSWER_LINKS = [
   { home: "/en", link: "/en?q=Faker%20at%20Worlds" },
 ];
 
+const CONTENT_PAGES = [
+  { home: "/", path: "/comment-ca-marche" },
+  { home: "/", path: "/comparatif" },
+  { home: "/", path: "/etude" },
+  { home: "/", path: "/mentions-legales" },
+  { home: "/en", path: "/en/how-it-works" },
+  { home: "/en", path: "/en/compare" },
+  { home: "/en", path: "/en/study" },
+  { home: "/en", path: "/en/legal-notice" },
+];
+
 const UNMATCHED = "/no-such-page";
 const PREVIEW_TAGS = ["og:title", "og:description", "og:image", "twitter:title", "twitter:description", "twitter:image"];
+const IMAGE_TAGS = ["og:image", "twitter:image"];
 
 const Routes = z.record(z.string(), z.string());
 
@@ -83,12 +95,25 @@ try {
     }
   }
 
+  const homeTags = new Map<string, Record<string, string | null>>();
+
   for (const { home, link } of ANSWER_LINKS) {
     const [own, linked] = await Promise.all([home, link].map(async (path) => previewTags(await (await get(path, CRAWLER)).text())));
+
+    homeTags.set(home, own!);
 
     for (const name of PREVIEW_TAGS)
       if (!own![name] || own![name] !== linked![name])
         failures.push(`${link}: ${name} is ${JSON.stringify(linked![name])}, the home page's is ${JSON.stringify(own![name])}`);
+  }
+
+  for (const { home, path } of CONTENT_PAGES) {
+    const own = homeTags.get(home)!;
+    const tags = previewTags(await (await get(path, CRAWLER)).text());
+
+    for (const name of IMAGE_TAGS)
+      if (!tags[name] || tags[name] !== own[name])
+        failures.push(`${path}: ${name} is ${JSON.stringify(tags[name])}, expected ${JSON.stringify(own[name])}`);
   }
 } finally {
   server.kill();

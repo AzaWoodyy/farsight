@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { HOME, IDLE, initialScreen, isRunning, screenAfter } from "../src/app/console-screen";
 import { getLlm, llmStatus, withoutLlm } from "../src/lib/agent/llm";
 import { cardOf, clearShareCards, rememberCard, type ShareCard } from "../src/lib/agent/share";
 import type { ChampionRankingInput } from "../src/lib/agent/tools";
@@ -280,5 +281,42 @@ describe("one computation per question and five minutes", () => {
     expect(runs).toBe(501);
     await rememberCard("fr\n0", compute);
     expect(runs).toBe(502);
+  });
+});
+
+describe("initial server-rendered answer in the console", () => {
+  test("no initial answer starts on the home screen", () => {
+    expect(initialScreen()).toBe(HOME);
+    expect(isRunning(initialScreen())).toBe(false);
+  });
+
+  test("a seeded answer starts ready, carries its steps, keeps its answer when idle preload fails, and still runs follow-ups", () => {
+    const seeded = answer();
+    const step = { step: "understand" as const, state: "done" as const, status: "ok" as const, title: "Chovy", entries: [] };
+    const screen = initialScreen({ question: "Chovy aux Worlds", answer: seeded, steps: [step] });
+
+    expect(screen.kind).toBe("question");
+    expect(isRunning(screen)).toBe(false);
+
+    if (screen.kind !== "question") return;
+
+    expect(screen.question.text).toBe("Chovy aux Worlds");
+    expect(screen.question.restored).toBe(screen.chat.messages);
+    expect(screen.chat.messages).toHaveLength(2);
+    expect(screen.chat.messages[1].parts).toEqual([
+      { type: "data-step", id: "understand", data: step },
+      { type: "data-answer", id: "answer", data: seeded },
+    ]);
+    expect(screenAfter(screen, { type: "modules_failed" })).toBe(screen);
+
+    const followUp = screenAfter(screen, { type: "asked", question: { text: "Faker aux Worlds", sessionId: "s1" } });
+
+    expect(isRunning(followUp)).toBe(true);
+    expect(followUp).toEqual({ kind: "question", question: { text: "Faker aux Worlds", sessionId: "s1" }, chat: IDLE });
+    expect(screenAfter(followUp, { type: "modules_failed" })).toEqual({
+      kind: "load_failed",
+      question: { text: "Faker aux Worlds", sessionId: "s1" },
+    });
+    expect(screenAfter(screen, { type: "home" })).toBe(HOME);
   });
 });
