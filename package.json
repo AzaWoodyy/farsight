@@ -19,6 +19,8 @@
     "size": "bun scripts/size.ts",
     "pages:check": "bun scripts/pages-without-db.ts",
     "indexnow": "bun scripts/indexnow.ts",
+    "seo:report": "bun scripts/seo-report.ts",
+    "seo:demand": "bun scripts/seo-demand.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "ask": "bun scripts/ask.ts",
     "lab:build": "bun scripts/lab/build.ts",
