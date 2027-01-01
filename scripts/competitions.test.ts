@@ -14,7 +14,7 @@ import { fallbackHub, fallbackIndex, parseCompetitionHub, parseCompetitionIndex 
 import { routeMetadata, routeMetadataWithImages } from "../src/app/i18n/metadata";
 import { LEAGUES } from "../src/lib/domain/leagues";
 import { LOCALES } from "../src/lib/locale";
-import { dedupeSources, soleTitleLeader } from "./competitions/build";
+import { dedupeSources, franchiseTitleLeader, soleTitleLeader } from "./competitions/build";
 import { expandPagePaths } from "./pages-without-db";
 
 test("curated competition catalog stays bounded, unique, and mapped to real leagues", () => {
@@ -145,39 +145,81 @@ test("expandPagePaths expands prerendered dynamic routes and rejects unexpanded 
   );
 });
 
-test("dedupeSources keeps active meta, records, Riot data, and newest standings ahead of oldest editions", () => {
-  const oldStandings = Array.from({ length: 20 }, (_, i) => ({
-    label: `Leaguepedia — Event ${2007 + i}`,
-    url: `https://lol.fandom.com/wiki/Event_${2007 + i}`,
+test("dedupeSources keeps references, all displayed standings, meta, and records ahead of a 12-page dragon tail", () => {
+  const shownStandings = Array.from({ length: 12 }, (_, i) => ({
+    label: `Leaguepedia — Event ${2015 + i}`,
+    url: `https://lol.fandom.com/wiki/Event_${2015 + i}`,
   }));
 
+  const dragonTail = [
+    ...Array.from({ length: 12 }, (_, i) => ({
+      label: `Leaguepedia — Old Dragon ${2014 + i}`,
+      url: `https://lol.fandom.com/wiki/Old_Dragon_${2014 + i}`,
+    })),
+    { label: "Leaguepedia — PostgameJsonMetadata", url: "https://lol.fandom.com/wiki/Special:CargoTables/PostgameJsonMetadata" },
+  ];
+
   const sources = dedupeSources(
-    { wikiPage: "LCK" },
+    { wikiPage: "LCS" },
+    shownStandings,
     [
       [
-        { label: "Leaguepedia — LCK 2026", url: "https://lol.fandom.com/wiki/LCK_2026" },
+        { label: "Leaguepedia — LCS 2026", url: "https://lol.fandom.com/wiki/LCS_2026" },
         { label: "Riot Data Dragon — champions", url: "https://ddragon.leagueoflegends.com/api/versions.json" },
       ],
-      [{ label: "Leaguepedia — Faker", url: "https://lol.fandom.com/wiki/Faker" }],
-      [{ label: "Leaguepedia — PostgameJsonMetadata", url: "https://lol.fandom.com/wiki/Special:CargoTables/PostgameJsonMetadata" }],
+      [{ label: "Leaguepedia — Jensen", url: "https://lol.fandom.com/wiki/Jensen" }],
     ],
-    oldStandings,
+    [dragonTail],
   );
 
   const urls = sources.map((s) => s.url);
 
-  expect(urls).toContain("https://lol.fandom.com/wiki/LCK");
-  expect(urls).toContain("https://lol.fandom.com/wiki/LCK_2026");
+  expect(urls).toContain("https://lol.fandom.com/wiki/LCS");
+  expect(urls).toContain("https://lol.fandom.com/wiki/LCS_2026");
   expect(urls).toContain("https://ddragon.leagueoflegends.com/api/versions.json");
-  expect(urls).toContain("https://lol.fandom.com/wiki/Faker");
+  expect(urls).toContain("https://lol.fandom.com/wiki/Jensen");
   expect(urls).toContain("https://lol.fandom.com/wiki/Special:CargoTables/PostgameJsonMetadata");
-  expect(urls).toContain("https://lol.fandom.com/wiki/Event_2026");
-  expect(urls.indexOf("https://lol.fandom.com/wiki/Event_2026")).toBeLessThan(urls.indexOf("https://lol.fandom.com/wiki/Event_2015"));
+
+  for (const standing of shownStandings) expect(urls).toContain(standing.url);
+  expect(urls.indexOf("https://lol.fandom.com/wiki/Event_2026")).toBeLessThan(urls.indexOf("https://lol.fandom.com/wiki/Old_Dragon_2014"));
 });
 
-test("soleTitleLeader returns null on a tie for first and the leader when strictly ahead", () => {
+test("soleTitleLeader and franchiseTitleLeader merge renamed franchises and omit genuine ties", () => {
   expect(soleTitleLeader([])).toBeNull();
-  expect(soleTitleLeader([{ team: "SK Telecom T1", titles: 3 }, { team: "T1", titles: 3 }])).toBeNull();
+  expect(soleTitleLeader([{ team: "Fnatic", titles: 3 }, { team: "G2 Esports", titles: 3 }])).toBeNull();
   expect(soleTitleLeader([{ team: "G2 Esports", titles: 20 }, { team: "Fnatic", titles: 7 }])).toEqual({ team: "G2 Esports", titles: 20 });
-  expect(soleTitleLeader([{ team: "Bilibili Gaming", titles: 1 }])).toEqual({ team: "Bilibili Gaming", titles: 1 });
+
+  const franchises = [{ team: "T1", members: ["T1", "SK Telecom T1"] }];
+
+  expect(
+    franchiseTitleLeader(
+      [
+        ...Array.from({ length: 6 }, () => ({ winner: "SK Telecom T1" })),
+        ...Array.from({ length: 2 }, () => ({ winner: "T1" })),
+        ...Array.from({ length: 7 }, () => ({ winner: "Gen.G" })),
+      ],
+      franchises,
+    ),
+  ).toEqual({ team: "T1", titles: 8 });
+
+  expect(
+    franchiseTitleLeader(
+      [
+        ...Array.from({ length: 3 }, () => ({ winner: "SK Telecom T1" })),
+        ...Array.from({ length: 3 }, () => ({ winner: "T1" })),
+        { winner: "Gen.G" },
+      ],
+      franchises,
+    ),
+  ).toEqual({ team: "T1", titles: 6 });
+
+  expect(
+    franchiseTitleLeader(
+      [
+        { winner: "Karmine Corp Blue" },
+        { winner: "Misfits Premier" },
+      ],
+      franchises,
+    ),
+  ).toBeNull();
 });

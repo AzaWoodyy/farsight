@@ -8,8 +8,10 @@ import type { Answer, Source, TableCell } from "../../src/lib/agent/types";
 import { openDb, selectAll, selectOne } from "../../src/lib/db";
 import { utcDay } from "../../src/lib/db/release";
 import { englishIn, frenchIn, frenchOf, LEAGUES } from "../../src/lib/domain/leagues";
+import { displayTeam } from "../../src/lib/domain/teams";
 import type { Locale } from "../../src/lib/locale";
 import { wikiUrl } from "../../src/lib/sources/wiki-url";
+import { renamedTeams } from "../../src/lib/agent/understand";
 
 const OUT_DIR = resolve(import.meta.dirname, "../../src/app/competitions/.generated");
 const COMPETITION_STAGES = "'main_event', 'play_in', 'season', 'playoffs'";
@@ -17,7 +19,7 @@ const META_SEASON_MIN_GAMES = 40;
 const STANDINGS_LIMIT = 12;
 const CHAMPIONS_LIMIT = 10;
 const RECORDS_LIMIT = 8;
-const SOURCES_LIMIT = 30;
+const SOURCES_LIMIT = 35;
 
 const CoverageRow = z.object({
   league: z.string(),
@@ -88,7 +90,15 @@ function highlightOf(answer: Answer): ChampionHighlight | null {
   };
 }
 
-export function dedupeSources(spec: Pick<CompetitionSpec, "wikiPage">, priority: Source[][], standings: Source[]): Source[] {
+const isReferenceSource = (source: Source) =>
+  source.url.includes("ddragon.leagueoflegends.com") || source.url.includes("PostgameJsonMetadata");
+
+export function dedupeSources(
+  spec: Pick<CompetitionSpec, "wikiPage">,
+  shownStandings: Source[],
+  priority: Source[][],
+  tail: Source[][],
+): Source[] {
   const seen = new Set<string>();
   const out: Source[] = [];
 
@@ -100,11 +110,19 @@ export function dedupeSources(spec: Pick<CompetitionSpec, "wikiPage">, priority:
 
   push({ label: `Leaguepedia — ${spec.wikiPage}`, url: wikiUrl(spec.wikiPage) });
 
+  for (const list of [...priority, ...tail]) {
+    for (const source of list) if (isReferenceSource(source)) push(source);
+  }
+
+  for (const source of [...shownStandings].reverse()) push(source);
+
   for (const list of priority) {
     for (const source of list) push(source);
   }
 
-  for (const source of [...standings].reverse()) push(source);
+  for (const list of tail) {
+    for (const source of list) push(source);
+  }
 
   return out.slice(0, SOURCES_LIMIT);
 }
@@ -115,6 +133,36 @@ export function soleTitleLeader(leaders: { team: string; titles: number }[]): { 
   if (!first || leaders[1]?.titles === first.titles) return null;
 
   return first;
+}
+
+export function franchiseTitleLeader(
+  editions: { winner: string }[],
+  franchises: { team: string; members: string[] }[],
+): { team: string; titles: number } | null {
+  const canonical = new Map<string, string>();
+
+  for (const f of franchises) {
+    const target = displayTeam(f.team);
+
+    for (const member of f.members) {
+      canonical.set(member, target);
+      canonical.set(displayTeam(member), target);
+    }
+  }
+
+  const counts = new Map<string, number>();
+
+  for (const edition of editions) {
+    if (!edition.winner || edition.winner === "—") continue;
+    const team = canonical.get(edition.winner) ?? edition.winner;
+    counts.set(team, (counts.get(team) ?? 0) + 1);
+  }
+
+  const ranked = [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([team, titles]) => ({ team, titles }));
+
+  return soleTitleLeader(ranked);
 }
 
 function countTitles(editions: { winner: string }[], icons: Record<string, string>, tones: Record<string, "dark" | "light">) {
@@ -136,7 +184,11 @@ function countTitles(editions: { winner: string }[], icons: Record<string, strin
     }));
 }
 
-async function buildHub(spec: CompetitionSpec, releaseDay: string | null): Promise<{ hub: CompetitionHub; indexEntry: CompetitionIndexEntry }> {
+async function buildHub(
+  spec: CompetitionSpec,
+  releaseDay: string | null,
+  franchises: { team: string; members: string[] }[],
+): Promise<{ hub: CompetitionHub; indexEntry: CompetitionIndexEntry }> {
   const db = openDb();
   const placeholders = spec.members.map(() => "?").join(", ");
   const params = [...spec.members];
@@ -297,11 +349,14 @@ async function buildHub(spec: CompetitionSpec, releaseDay: string | null): Promi
       : null;
 
   const questions = curatedQuestions(spec, metaSeason);
+  const shownStandingsSources = standingsFr.sources.slice(-STANDINGS_LIMIT);
+  const olderStandingsSources = standingsFr.sources.slice(0, -STANDINGS_LIMIT).reverse();
 
   const sources = dedupeSources(
     spec,
-    [presenceFr.sources, recordsFr.sources, ...(dragonsFr ? [dragonsFr.sources] : [])],
-    standingsFr.sources,
+    shownStandingsSources,
+    [presenceFr.sources, recordsFr.sources],
+    [olderStandingsSources, ...(dragonsFr ? [dragonsFr.sources] : [])],
   );
 
   if (columnIndex(presenceEn, "champion") < 0) {
@@ -357,7 +412,7 @@ async function buildHub(spec: CompetitionSpec, releaseDay: string | null): Promi
     sources,
   });
 
-  const soleLeader = soleTitleLeader(leaders);
+  const soleLeader = franchiseTitleLeader(rawEditions, franchises);
 
   const indexEntry: CompetitionIndexEntry = {
     slug: spec.slug,
@@ -399,11 +454,12 @@ async function main() {
   const db = openDb();
   const built = await selectOne(db, BuiltRow, "SELECT finished_at FROM ingest_runs WHERE kind = 'build' ORDER BY id DESC LIMIT 1");
   const releaseDay = utcDay(built?.finished_at ?? null);
+  const franchises = await renamedTeams(db);
   const indexEntries: CompetitionIndexEntry[] = [];
   let bytes = 0;
 
   for (const spec of COMPETITIONS) {
-    const { hub, indexEntry } = await buildHub(spec, releaseDay);
+    const { hub, indexEntry } = await buildHub(spec, releaseDay, franchises);
     const json = JSON.stringify(hub);
     writeFileSync(resolve(OUT_DIR, `${spec.slug}.json`), json);
     bytes += json.length;

@@ -114,6 +114,7 @@ const COPY = {
     },
     sources: {
       notice: "Données dérivées de Leaguepedia sous licence",
+      riotData: "Leaguepedia — données Riot des parties (PostgameJsonMetadata)",
       others: "Autres compétitions",
     },
   },
@@ -220,6 +221,7 @@ const COPY = {
     },
     sources: {
       notice: "Data derived from Leaguepedia under",
+      riotData: "Leaguepedia — Riot game data (PostgameJsonMetadata)",
       others: "Other competitions",
     },
   },
@@ -816,7 +818,7 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
                   rel="noreferrer"
                   className="decoration-line underline-offset-2 hover:text-accent hover:underline"
                 >
-                  {source.label}
+                  {source.url.includes("PostgameJsonMetadata") ? text.sources.riotData : source.label}
                 </a>
                 {i < hub.sources.length - 1 && <span aria-hidden> · </span>}
               </li>
