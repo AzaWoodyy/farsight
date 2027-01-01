@@ -16,6 +16,8 @@ A question can be placed in the URL: `https://askfarsight.com/?q=<question>` (Fr
 - [Comparatif des outils de stats LoL](https://askfarsight.com/comparatif): the same comparison in French
 - [Blue side, dragons and gold at 15 minutes: win rates in pro LoL](https://askfarsight.com/en/study): blue vs red side win rates, dragon souls, Elder Dragon, gold leads at 15 min and first objectives
 - [Côté bleu, dragons et or à 15 minutes : les taux de victoire en LoL pro](https://askfarsight.com/etude): the same study in French
+- [LoL competitions: winners, meta and stats](https://askfarsight.com/en/competitions): 10 curated competition hubs (Worlds, MSI, First Stand, EWC, LCK, LEC, LPL, LCS, LFL, EMEA Masters) with title history, champion meta, single-game records and Riot coverage
+- [Compétitions LoL : palmarès, méta et stats](https://askfarsight.com/competitions): the same 10 competition hubs in French
 
 ## Coverage (since 2011, updated daily)
 

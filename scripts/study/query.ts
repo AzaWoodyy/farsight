@@ -212,12 +212,14 @@ export async function computeStudy(db: Db): Promise<StudyData> {
       db,
       ElderFirstRow,
       `WITH first_elder AS (
-         SELECT DISTINCT ON (game_id) game_id, win
+         SELECT DISTINCT ON (game_id) game_id, side, win
          FROM v_game_dragons
-         WHERE dragon = 'elder' AND side IS NOT NULL AND win IS NOT NULL AND stage IN (${COMPETITION_STAGES})
+         WHERE dragon = 'elder' AND stage IN (${COMPETITION_STAGES})
          ORDER BY game_id, seq
        )
-       SELECT COUNT(*)::integer AS games, COALESCE(SUM(win), 0)::integer AS wins FROM first_elder`,
+       SELECT COUNT(*)::integer AS games, COALESCE(SUM(win), 0)::integer AS wins
+       FROM first_elder
+       WHERE side IS NOT NULL AND win IS NOT NULL`,
     ),
     selectOne(
       db,
@@ -237,10 +239,17 @@ export async function computeStudy(db: Db): Promise<StudyData> {
          WHERE s.elder_dragons IS NOT NULL AND s.win IS NOT NULL AND s.stage IN (${COMPETITION_STAGES})
            AND (
              s.year > 2016
-             OR (s.year = 2016 AND (
-               s.played_at >= c.first_at
-               OR EXISTS (SELECT 1 FROM v_game_dragons d WHERE d.game_id = s.game_id AND d.dragon IS NOT NULL)
-             ))
+             OR (
+               s.year = 2016
+               AND CASE
+                 WHEN s.patch ~ '^[0-9]{1,4}\\.[0-9]{1,4}($|\\.)' THEN
+                   SPLIT_PART(s.patch, '.', 1)::integer > 6
+                   OR (SPLIT_PART(s.patch, '.', 1)::integer = 6 AND SPLIT_PART(s.patch, '.', 2)::integer >= 9)
+                 ELSE
+                   s.played_at >= c.first_at
+                   OR EXISTS (SELECT 1 FROM v_game_dragons d WHERE d.game_id = s.game_id AND d.dragon IS NOT NULL)
+               END
+             )
            )
          GROUP BY s.game_id
        )

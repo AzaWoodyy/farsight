@@ -129,10 +129,14 @@ export function parseStudyData(raw: string): StudyData {
   return StudyDataSchema.parse(JSON.parse(raw));
 }
 
+let cachedStudy: StudyData | null = null;
+
 export function readStudyData(): StudyData | null {
-  const path = join(process.cwd(), "src/app/study/study-data.generated.json");
+  if (cachedStudy) return cachedStudy;
+  const path = join(process.cwd(), STUDY_DATA_FILE);
 
   if (!existsSync(path)) return null;
+  cachedStudy = parseStudyData(readFileSync(path, "utf8"));
 
-  return parseStudyData(readFileSync(path, "utf8"));
+  return cachedStudy;
 }

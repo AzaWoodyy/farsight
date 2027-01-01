@@ -5,7 +5,7 @@ import { COMPETITIONS, type CompetitionSpec, curatedQuestions } from "../../src/
 import { type ChampionHighlight, CompetitionHub, CompetitionIndex, type CompetitionIndexEntry, fallbackHub, fallbackIndex } from "../../src/app/competitions/schema";
 import { rulesOnly, runAgent } from "../../src/lib/agent/run";
 import type { Answer, Source, TableCell } from "../../src/lib/agent/types";
-import { openDb, selectAll, selectOne } from "../../src/lib/db";
+import { type Db, openDb, selectAll, selectOne } from "../../src/lib/db";
 import { utcDay } from "../../src/lib/db/release";
 import { englishIn, frenchIn, frenchOf, LEAGUES } from "../../src/lib/domain/leagues";
 import { displayTeam } from "../../src/lib/domain/teams";
@@ -20,6 +20,11 @@ const STANDINGS_LIMIT = 12;
 const CHAMPIONS_LIMIT = 10;
 const RECORDS_LIMIT = 8;
 const SOURCES_LIMIT = 35;
+
+const HUB_TITLE_LINEAGES: readonly { team: string; members: readonly string[] }[] = [
+  { team: "T1", members: ["SK Telecom T1 2", "SK Telecom T1 K"] },
+  { team: "LDLC OL", members: ["Team-LDLC"] },
+];
 
 const CoverageRow = z.object({
   league: z.string(),
@@ -57,10 +62,22 @@ function columnIndex(answer: Answer, name: string): number {
   return answer.table?.columns.indexOf(name) ?? -1;
 }
 
-function parseChampionRow(answer: Answer, row: TableCell[], fallbackRank: number) {
+export function assertChampionAnswer(answer: Answer, slug: string, label: string): void {
+  if (answer.meta.route !== "champion_ranking" || columnIndex(answer, "champion") < 0) {
+    throw new Error(`competitions:build: champion ranking (${label}) failed for ${slug} (${answer.meta.route})`);
+  }
+}
+
+export function parseChampionRow(answer: Answer, row: TableCell[], fallbackRank: number) {
   const cols = answer.table?.columns ?? [];
   const idx = (key: string) => cols.indexOf(key);
-  const champion = asText(row[idx("champion")]);
+  const championIdx = idx("champion");
+
+  if (championIdx < 0) {
+    throw new Error(`competitions:build: missing "champion" column (${answer.meta.route})`);
+  }
+
+  const champion = asText(row[championIdx]);
 
   return {
     rank: asNumber(row[idx("rank")]) ?? fallbackRank,
@@ -74,7 +91,11 @@ function parseChampionRow(answer: Answer, row: TableCell[], fallbackRank: number
   };
 }
 
-function highlightOf(answer: Answer): ChampionHighlight | null {
+export function highlightOf(answer: Answer): ChampionHighlight | null {
+  if (columnIndex(answer, "champion") < 0) {
+    throw new Error(`competitions:build: missing "champion" column (${answer.meta.route})`);
+  }
+
   const row = answer.table?.rows[0];
 
   if (!row) return null;
@@ -148,9 +169,13 @@ export function countFranchiseTitles(
   const canonical = new Map<string, string>();
   const membersByCanonical = new Map<string, string[]>();
 
-  for (const f of franchises) {
-    const target = displayTeam(f.team);
-    membersByCanonical.set(target, f.members);
+  for (const f of [...franchises, ...HUB_TITLE_LINEAGES]) {
+    const shown = displayTeam(f.team);
+    const target = canonical.get(shown) ?? shown;
+    const members = membersByCanonical.get(target) ?? [];
+
+    members.push(...f.members);
+    membersByCanonical.set(target, members);
 
     for (const member of f.members) {
       canonical.set(member, target);
@@ -225,12 +250,7 @@ export function standingsSummary(
   };
 }
 
-async function buildHub(
-  spec: CompetitionSpec,
-  releaseDay: string | null,
-  franchises: { team: string; members: string[] }[],
-): Promise<{ hub: CompetitionHub; indexEntry: CompetitionIndexEntry }> {
-  const db = openDb();
+export async function queryCompetitionCoverage(db: Db, spec: Pick<CompetitionSpec, "members">) {
   const placeholders = spec.members.map(() => "?").join(", ");
   const params = [...spec.members];
 
@@ -238,17 +258,23 @@ async function buildHub(
     selectAll(
       db,
       CoverageRow,
-      `SELECT league, SUM(games)::integer AS games, SUM(ingame_games)::integer AS ingame,
-              MIN(CASE WHEN games > 0 THEN year END) AS year_from,
-              MAX(CASE WHEN games > 0 THEN year END) AS year_to,
-              MIN(CASE WHEN ingame_games > 0 THEN year END) AS first_ingame
-       FROM v_ingame_coverage WHERE league IN (${placeholders}) GROUP BY league`,
+      `SELECT league,
+              COUNT(*)::integer AS games,
+              COALESCE(SUM(has_ingame), 0)::integer AS ingame,
+              MIN(year)::integer AS year_from,
+              MAX(year)::integer AS year_to,
+              MIN(CASE WHEN has_ingame = 1 THEN year END)::integer AS first_ingame
+       FROM v_games
+       WHERE league IN (${placeholders}) AND stage IN (${COMPETITION_STAGES})
+       GROUP BY league`,
       params,
     ),
     selectOne(
       db,
       SeasonsRow,
-      `SELECT COUNT(DISTINCT year)::integer AS seasons FROM v_ingame_coverage WHERE league IN (${placeholders}) AND games > 0`,
+      `SELECT COUNT(DISTINCT year)::integer AS seasons
+       FROM v_games
+       WHERE league IN (${placeholders}) AND stage IN (${COMPETITION_STAGES}) AND year IS NOT NULL`,
       params,
     ),
     selectOne(
@@ -258,7 +284,8 @@ async function buildHub(
               COALESCE(SUM((winner = blue_team)::integer), 0)::integer AS blue_wins,
               COALESCE(SUM((winner = red_team)::integer), 0)::integer AS red_wins,
               ROUND(AVG(length_s))::integer AS avg_length_s
-       FROM v_games WHERE league IN (${placeholders}) AND stage IN (${COMPETITION_STAGES})`,
+       FROM v_games
+       WHERE league IN (${placeholders}) AND stage IN (${COMPETITION_STAGES})`,
       params,
     ),
     selectOne(
@@ -291,6 +318,33 @@ async function buildHub(
   const firstIngameYear = ingameYears.length ? Math.min(...ingameYears) : null;
   const mainStageGames = sideRow?.games ?? 0;
   const metaSeason = mainStageGames > 120 ? (latestSeasonRow?.year ?? null) : null;
+
+  return {
+    coverage: {
+      yearFrom,
+      yearTo,
+      seasons: seasonsRow?.seasons ?? 0,
+      games,
+      ingameGames,
+      firstIngameYear,
+      mainStageGames,
+      blueWins: sideRow?.blue_wins ?? 0,
+      redWins: sideRow?.red_wins ?? 0,
+      avgLengthS: sideRow?.avg_length_s ?? null,
+      members,
+    },
+    metaSeason,
+  };
+}
+
+async function buildHub(
+  db: Db,
+  spec: CompetitionSpec,
+  releaseDay: string | null,
+  franchises: { team: string; members: string[] }[],
+): Promise<{ hub: CompetitionHub; indexEntry: CompetitionIndexEntry }> {
+  const { coverage, metaSeason } = await queryCompetitionCoverage(db, spec);
+  const { yearFrom, yearTo, games, ingameGames } = coverage;
 
   const sinceFr = spec.members.length > 1 ? " depuis 2011" : "";
   const sinceEn = spec.members.length > 1 ? " since 2011" : "";
@@ -325,6 +379,24 @@ async function buildHub(
     ingameGames > 0 ? ask(`Âmes du dragon ${inFr}${sinceFr}`, "fr") : Promise.resolve(null),
     ingameGames > 0 ? ask(`Dragon souls ${inEn}${sinceEn}`, "en") : Promise.resolve(null),
   ]);
+
+  assertChampionAnswer(presenceFr, spec.slug, "presenceFr");
+  assertChampionAnswer(presenceEn, spec.slug, "presenceEn");
+  assertChampionAnswer(mostPickedFr, spec.slug, "mostPickedFr");
+  assertChampionAnswer(mostBannedFr, spec.slug, "mostBannedFr");
+  assertChampionAnswer(bestWinrateFr, spec.slug, "bestWinrateFr");
+
+  if (standingsFr.meta.route !== "tournament_standings" || standingsEn.meta.route !== "tournament_standings") {
+    throw new Error(`competitions:build: standings routing failed for ${spec.slug}`);
+  }
+
+  if (recordsFr.meta.route !== "game_records" || recordsEn.meta.route !== "game_records") {
+    throw new Error(`competitions:build: records routing failed for ${spec.slug}`);
+  }
+
+  if (ingameGames > 0 && (dragonsFr?.meta.route !== "dragon_stats" || dragonsEn?.meta.route !== "dragon_stats")) {
+    throw new Error(`competitions:build: dragon routing failed for ${spec.slug}`);
+  }
 
   const rawEditions = (standingsFr.table?.rows ?? []).map((row) => ({
     year: asNumber(row[0]) ?? 0,
@@ -399,39 +471,11 @@ async function buildHub(
     [olderStandingsSources, ...(dragonsFr ? [dragonsFr.sources] : [])],
   );
 
-  if (columnIndex(presenceEn, "champion") < 0) {
-    throw new Error(`competitions:build: English champion ranking failed for ${spec.slug} (${presenceEn.meta.route})`);
-  }
-
-  if (standingsFr.meta.route !== "tournament_standings" || standingsEn.meta.route !== "tournament_standings") {
-    throw new Error(`competitions:build: standings routing failed for ${spec.slug}`);
-  }
-
-  if (recordsFr.meta.route !== "game_records" || recordsEn.meta.route !== "game_records") {
-    throw new Error(`competitions:build: records routing failed for ${spec.slug}`);
-  }
-
-  if (ingameGames > 0 && (dragonsFr?.meta.route !== "dragon_stats" || dragonsEn?.meta.route !== "dragon_stats")) {
-    throw new Error(`competitions:build: dragon routing failed for ${spec.slug}`);
-  }
-
   const hub = CompetitionHub.parse({
     slug: spec.slug,
     releaseDay,
     hasData: games > 0,
-    coverage: {
-      yearFrom,
-      yearTo,
-      seasons: seasonsRow?.seasons ?? 0,
-      games,
-      ingameGames,
-      firstIngameYear,
-      mainStageGames,
-      blueWins: sideRow?.blue_wins ?? 0,
-      redWins: sideRow?.red_wins ?? 0,
-      avgLengthS: sideRow?.avg_length_s ?? null,
-      members,
-    },
+    coverage,
     standings: {
       totalEvents: rawEditions.length,
       summary: standingsText,
@@ -496,28 +540,32 @@ async function main() {
   }
 
   const db = openDb();
-  const built = await selectOne(db, BuiltRow, "SELECT finished_at FROM ingest_runs WHERE kind = 'build' ORDER BY id DESC LIMIT 1");
-  const releaseDay = utcDay(built?.finished_at ?? null);
-  const franchises = await renamedTeams(db);
-  const indexEntries: CompetitionIndexEntry[] = [];
-  let bytes = 0;
 
-  for (const spec of COMPETITIONS) {
-    const { hub, indexEntry } = await buildHub(spec, releaseDay, franchises);
-    const json = JSON.stringify(hub);
-    writeFileSync(resolve(OUT_DIR, `${spec.slug}.json`), json);
-    bytes += json.length;
-    indexEntries.push(indexEntry);
+  try {
+    const built = await selectOne(db, BuiltRow, "SELECT finished_at FROM ingest_runs WHERE kind = 'build' ORDER BY id DESC LIMIT 1");
+    const releaseDay = utcDay(built?.finished_at ?? null);
+    const franchises = await renamedTeams(db);
+    const indexEntries: CompetitionIndexEntry[] = [];
+    let bytes = 0;
+
+    for (const spec of COMPETITIONS) {
+      const { hub, indexEntry } = await buildHub(db, spec, releaseDay, franchises);
+      const json = JSON.stringify(hub);
+      writeFileSync(resolve(OUT_DIR, `${spec.slug}.json`), json);
+      bytes += json.length;
+      indexEntries.push(indexEntry);
+    }
+
+    const index = CompetitionIndex.parse({ releaseDay, hasData: true, hubs: indexEntries });
+    const indexJson = JSON.stringify(index);
+    writeFileSync(resolve(OUT_DIR, "index.json"), indexJson);
+    bytes += indexJson.length;
+
+    const seconds = ((performance.now() - started) / 1000).toFixed(2);
+    console.log(`competitions:build: ${COMPETITIONS.length} hubs in ${seconds} s, ${(bytes / 1024).toFixed(1)} KB`);
+  } finally {
+    await db.pool.end();
   }
-
-  const index = CompetitionIndex.parse({ releaseDay, hasData: true, hubs: indexEntries });
-  const indexJson = JSON.stringify(index);
-  writeFileSync(resolve(OUT_DIR, "index.json"), indexJson);
-  bytes += indexJson.length;
-
-  const seconds = ((performance.now() - started) / 1000).toFixed(2);
-  console.log(`competitions:build: ${COMPETITIONS.length} hubs in ${seconds} s, ${(bytes / 1024).toFixed(1)} KB`);
-  process.exit(0);
 }
 
 if (import.meta.main) await main();

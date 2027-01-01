@@ -31,7 +31,7 @@ const COPY = {
     },
     stats: {
       years: "Saisons",
-      games: "Parties en base",
+      games: "Parties (hors qualifications)",
       riot: "Détail Riot",
       duration: "Durée moyenne",
       noRiot: "Aucun fichier Riot",
@@ -48,7 +48,7 @@ const COPY = {
       "Leaguepedia n'héberge aucun fichier de partie Riot pour la ligue chinoise. Les résultats, drafts, classements et feuilles de match de fin de partie sont complets ; l'or, l'expérience et les CS à 15 min, les premiers objectifs, les dragons par élément et les timelines ne sont pas disponibles et ne sont jamais estimés.",
     limitsLink: "Voir les limites détaillées",
     partialRiotNote: (year: number, ingame: string, total: string) =>
-      `Détail Riot disponible à partir de ${year} (${ingame} parties sur ${total} en base).`,
+      `Détail Riot disponible à partir de ${year} (${ingame} parties sur ${total}, hors qualifications).`,
     standings: {
       leaders: (n: number) => (n === 1 ? "Équipe la plus titrée" : "Équipes les plus titrées"),
       titles: (n: number) => `${n} titre${n > 1 ? "s" : ""}`,
@@ -138,7 +138,7 @@ const COPY = {
     },
     stats: {
       years: "Seasons",
-      games: "Games in DB",
+      games: "Games (qualifiers excluded)",
       riot: "Riot detail",
       duration: "Avg. duration",
       noRiot: "No Riot JSON",
@@ -155,7 +155,7 @@ const COPY = {
       "Leaguepedia hosts no Riot game JSON files for China's LPL. Match results, drafts, standings and end-of-game scoreboards are complete; gold, XP and CS at 15 min, first objectives, dragon elements and timelines are unavailable and never approximated.",
     limitsLink: "Read the data limits",
     partialRiotNote: (year: number, ingame: string, total: string) =>
-      `Riot in-game detail starts in ${year} (${ingame} out of ${total} games in the database).`,
+      `Riot in-game detail starts in ${year} (${ingame} out of ${total} games, qualifiers excluded).`,
     standings: {
       leaders: (n: number) => (n === 1 ? "Most titled team" : "Most titled teams"),
       titles: (n: number) => `${n} title${n === 1 ? "" : "s"}`,

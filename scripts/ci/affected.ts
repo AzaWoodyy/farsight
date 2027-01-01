@@ -19,7 +19,8 @@ export function affected(paths: string[]): Set<Check> {
     else if (path.startsWith("src/lib/")) checks = CHECKS;
     else if (path.startsWith("eval/") || path === "scripts/eval.ts") checks = [...CODE, "eval"];
     else if (path === "scripts/size.ts") checks = [...CODE, "build"];
-    else if (/^(src\/|public\/)/.test(path) || ["next.config.ts", "vercel.json"].includes(path)) checks = [...CODE, "build"];
+    else if (path.startsWith("src/")) checks = [...CODE, "test", "build"];
+    else if (path.startsWith("public/") || ["next.config.ts", "vercel.json"].includes(path)) checks = [...CODE, "build"];
     else if (path === "oxlint.config.ts" || path.startsWith("tools/oxlint/")) checks = ["lint"];
     else checks = CHECKS;
 

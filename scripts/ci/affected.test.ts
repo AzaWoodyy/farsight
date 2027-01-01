@@ -6,7 +6,9 @@ const sorted = (values: Iterable<string>) => [...values].sort();
 const cases: [string[], readonly string[]][] = [
   [[], []],
   [["README.md", "docs/audits/perf-ci.md"], []],
-  [["src/app/page.tsx"], ["lint", "typecheck", "build"]],
+  [["src/app/page.tsx"], ["lint", "typecheck", "test", "build"]],
+  [["public/llms.txt"], ["lint", "typecheck", "build"]],
+  [["next.config.ts"], ["lint", "typecheck", "build"]],
   [["src/lib/agent/query.ts"], CHECKS],
   [["scripts/data/derive.ts"], CHECKS],
   [["scripts/data/identity.ts"], CHECKS],

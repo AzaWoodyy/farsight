@@ -95,12 +95,15 @@ const nextConfig: NextConfig = {
   experimental: { globalNotFound: true },
   cacheComponents: true,
   partialPrefetching: true,
-  outputFileTracingIncludes: Object.fromEntries(
-    ["/competitions", "/en/competitions", "/competitions/[slug]", "/en/competitions/[slug]"].map((route) => [
-      route,
-      ["./src/app/competitions/.generated/*.json"],
-    ]),
-  ),
+  outputFileTracingIncludes: {
+    ...Object.fromEntries(
+      ["/competitions", "/en/competitions", "/competitions/[slug]", "/en/competitions/[slug]"].map((route) => [
+        route,
+        ["./src/app/competitions/.generated/*.json"],
+      ]),
+    ),
+    ...Object.fromEntries(["/etude", "/en/study"].map((route) => [route, ["./src/app/study/study-data.generated.json"]])),
+  },
   outputFileTracingExcludes: Object.fromEntries(["/api/ask", "/api/chat", "/api/threads", "/api/threads/[id]", ...CARD_ROUTES].map((route) => [route, ["./data/**"]])),
   turbopack: {
     rules: {
