@@ -130,8 +130,8 @@ function fr(facts: Facts): How {
               Le principe : les chiffres sortent d&apos;une requête sur la base, jamais de la mémoire d&apos;un modèle
               de langage, et la console montre le trajet de chaque question. Cette page décrit ce trajet, d&apos;où
               viennent les données et ce que Farsight ne sait pas faire. Tu peux aussi lire le{" "}
-              <In href={PATHS.compare.fr}>comparatif avec Leaguepedia, gol.gg, Oracle&apos;s Elixir et DPM.lol</In> ou
-              l&apos;<In href={PATHS.study.fr}>étude empirique sur les données Riot</In>.
+              <In href={PATHS.compare.fr}>comparatif avec Leaguepedia, gol.gg, Oracle&apos;s Elixir et DPM.lol</In> ou la
+              page <In href={PATHS.study.fr}>côté bleu, dragons et or à 15 minutes</In>.
             </p>
           </>
         ),
@@ -372,8 +372,8 @@ function en(facts: Facts): How {
               The idea behind it: figures come out of a query on the database, never out of a language model&apos;s
               memory, and the console shows the path each question took. This page describes that path, where the data
               comes from and what Farsight cannot do. You can also read the{" "}
-              <In href={PATHS.compare.en}>comparison with Leaguepedia, gol.gg, Oracle&apos;s Elixir and DPM.lol</In> or
-              the <In href={PATHS.study.en}>empirical study of the Riot game data</In>.
+              <In href={PATHS.compare.en}>comparison with Leaguepedia, gol.gg, Oracle&apos;s Elixir and DPM.lol</In> or{" "}
+              <In href={PATHS.study.en}>blue side, dragons and gold at 15 minutes</In>.
             </p>
           </>
         ),

@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { STUDY_DATA_FILE } from "../../src/app/study/data";
 import { openDb } from "../../src/lib/db";
@@ -18,7 +18,10 @@ try {
   const data = await computeStudy(db);
   const json = JSON.stringify(data);
 
-  writeFileSync(target, json);
+  const temp = `${target}.tmp`;
+
+  writeFileSync(temp, json);
+  renameSync(temp, target);
   console.log(`study:build: ${data.totalGames} games (${data.totalIngameGames} with Riot JSON), ${json.length} bytes`);
 } finally {
   await db.pool.end();

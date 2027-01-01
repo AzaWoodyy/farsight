@@ -5,7 +5,8 @@ import { STUDY, studyContent } from "./content";
 import { readStudyData } from "./data";
 
 export function StudyPage({ locale }: { locale: Locale }) {
-  const data = readStudyData();
+  const raw = readStudyData();
+  const data = raw && raw.totalGames > 0 ? raw : null;
   const { title, description, trail, toc } = STUDY[locale];
   const { dated, sections } = studyContent(locale, data);
 

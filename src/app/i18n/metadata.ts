@@ -26,11 +26,13 @@ export function rootMetadata(locale: Locale): Metadata {
   };
 }
 
+type ParentMetadata = { openGraph?: { images?: NonNullable<ResolvedMetadata["openGraph"]>["images"] } | null };
+
 export function pageMetadata(
   locale: Locale,
   page: PageKey,
   text?: { title: string; description: string },
-  parent?: ResolvedMetadata,
+  parent?: ParentMetadata,
   type: "website" | "article" = "website",
 ): Metadata {
   const path = PATHS[page][locale];

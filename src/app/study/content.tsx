@@ -15,16 +15,16 @@ const LEAGUE_COUNT = LEAGUES.length;
 
 export const STUDY: Record<Locale, { title: string; description: string; trail: string; toc: string }> = {
   fr: {
-    title: "Étude empirique sur les données Riot de l'esport LoL",
+    title: "Côté bleu, dragons et or à 15 minutes : les taux de victoire en LoL pro",
     description:
-      "Chiffres mesurés sur les matchs pros LoL de Farsight : côté bleu/rouge, âmes du dragon, ancestral, avance d'or à 15 min et premiers objectifs.",
+      "Taux de victoire mesurés sur les parties pros LoL de Farsight : côté bleu/rouge, âmes du dragon, ancestral, or à 15 min et premiers objectifs.",
     trail: "étude",
     toc: "Sommaire",
   },
   en: {
-    title: "Empirical study of Riot match data in pro LoL",
+    title: "Blue side, dragons and gold at 15 minutes: win rates in pro LoL",
     description:
-      "Measured rates across pro LoL games in Farsight: blue vs red side, dragon souls, Elder Dragon, gold leads at 15 min and first objectives.",
+      "Measured win rates across pro LoL games in Farsight: blue vs red side, dragon souls, Elder Dragon, gold leads at 15 min and first objectives.",
     trail: "study",
     toc: "Contents",
   },
@@ -67,13 +67,14 @@ function ExploreLinks({ locale, label, questions }: { locale: Locale; label: str
   );
 }
 
-function SideBar({ blueShare }: { blueShare: number }) {
-  const clamped = Math.max(0, Math.min(100, blueShare));
+function SideBar({ blueShare, hasGames = true }: { blueShare: number; hasGames?: boolean }) {
+  const blue = hasGames ? Math.max(0, Math.min(100, blueShare)) : 0;
+  const red = hasGames ? 100 - blue : 0;
 
   return (
     <div aria-hidden="true" className="flex h-2 w-24 overflow-hidden bg-line/40 sm:w-28">
-      <div className="h-full bg-blue" style={{ width: `${clamped.toFixed(1)}%` }} />
-      <div className="h-full bg-red" style={{ width: `${(100 - clamped).toFixed(1)}%` }} />
+      <div className="h-full bg-blue" style={{ width: `${blue.toFixed(1)}%` }} />
+      <div className="h-full bg-red" style={{ width: `${red.toFixed(1)}%` }} />
     </div>
   );
 }
@@ -92,8 +93,8 @@ function MissingNotice({ locale }: { locale: Locale }) {
   return (
     <p className="border border-dashed border-line px-4 py-3 text-xs text-muted">
       {locale === "fr"
-        ? "Les chiffres de cette étude sont calculés au moment du build sur la base Postgres de Farsight. Ce build a tourné sans base connectée, donc les tableaux agrégés sont masqués ici. La méthode et les liens vers l'agent restent disponibles."
-        : "The figures on this page are computed at build time from Farsight's Postgres database. This build ran without a database connection, so the aggregated tables are hidden here. The methodology and links into the agent remain available."}
+        ? "Les chiffres de cette page sont calculés à chaque mise en ligne du site, pas chaque jour, sur la base Postgres de Farsight. Ce build a tourné sans base connectée, donc les tableaux agrégés sont masqués ici. La méthode et les liens vers l'agent restent disponibles."
+        : "The figures on this page are computed each time the site is deployed, not daily, from Farsight's Postgres database. This build ran without a database connection, so the aggregated tables are hidden here. The methodology and links into the agent remain available."}
     </p>
   );
 }
@@ -115,7 +116,7 @@ function SummaryStrip({ locale, data }: { locale: Locale; data: StudyData }) {
         ]
       : [
           { label: "Competitive games", value: int(locale, data.totalGames), sub: `${LEAGUE_COUNT} leagues · ${span}`, tone: "" },
-          { label: "With Riot match files", value: int(locale, data.totalIngameGames), sub: `${riotRate} of total`, tone: "" },
+          { label: "With Riot game files", value: int(locale, data.totalIngameGames), sub: `${riotRate} of total`, tone: "" },
           { label: "Blue side win rate", value: blueRate, sub: `vs ${redRate} red side`, tone: "text-blue" },
           { label: "Dragon soul win rate", value: soulRate, sub: `across ${int(locale, data.dragons.soulGames)} souls`, tone: "text-accent" },
         ];
@@ -193,13 +194,13 @@ const GOLD_BUCKET_LABELS: Record<Locale, Record<GoldBucketKey, string>> = {
 const ERA_LABELS: Record<Locale, Record<EraKey, { period: string; note: string }>> = {
   fr: {
     "2011_2013": { period: "2011–2013", note: "Aucun fichier Riot sur Leaguepedia." },
-    "2014_2015": { period: "2014–2015", note: "Fichiers match-v4 partiels, avant les dragons élémentaires du patch 6.9." },
+    "2014_2015": { period: "2014–2015", note: "Fichiers Riot partiels, avant les dragons élémentaires du patch 6.9." },
     "2016_2019": { period: "2016–2019", note: "Dragons élémentaires dès 2016, sans âme jusqu'au patch 9.23." },
     "2020_plus": { period: "2020 et après", note: "Chronologies complètes avec âmes du dragon, hors LPL." },
   },
   en: {
-    "2011_2013": { period: "2011–2013", note: "No Riot match files hosted on Leaguepedia." },
-    "2014_2015": { period: "2014–2015", note: "Partial match-v4 files, before elemental dragons in patch 6.9." },
+    "2011_2013": { period: "2011–2013", note: "No Riot game files hosted on Leaguepedia." },
+    "2014_2015": { period: "2014–2015", note: "Partial Riot game files, before elemental dragons in patch 6.9." },
     "2016_2019": { period: "2016–2019", note: "Elemental dragons from 2016, no dragon souls until patch 9.23." },
     "2020_plus": { period: "2020 onward", note: "Full timelines with dragon souls, outside the LPL." },
   },
@@ -273,7 +274,7 @@ function SideTable({ locale, data }: { locale: Locale; data: StudyData }) {
               <td className={`${num} font-semibold text-blue`}>{pct(locale, row.blueWins, row.games)}</td>
               <td className={`${num} text-red`}>{pct(locale, row.redWins, row.games)}</td>
               <td className={cell}>
-                <SideBar blueShare={share(row.blueWins, row.games)} />
+                <SideBar blueShare={share(row.blueWins, row.games)} hasGames={row.games > 0} />
               </td>
             </tr>
           ))}
@@ -294,7 +295,7 @@ function SideTable({ locale, data }: { locale: Locale; data: StudyData }) {
               {pct(locale, data.side.overall.redWins, data.side.overall.games)}
             </td>
             <td className="px-3 py-2">
-              <SideBar blueShare={overallBlue} />
+              <SideBar blueShare={overallBlue} hasGames={data.side.overall.games > 0} />
             </td>
           </tr>
         </tfoot>
@@ -315,7 +316,7 @@ function DragonSoulTable({ locale, data }: { locale: Locale; data: StudyData }) 
           games: "Parties",
           wins: "Victoires",
           winrate: "% victoires",
-          bar: "Conversion",
+          bar: "Taux",
           allSouls: "Toutes âmes confondues",
           elder: "Premier dragon ancestral",
         }
@@ -325,7 +326,7 @@ function DragonSoulTable({ locale, data }: { locale: Locale; data: StudyData }) 
           games: "Games",
           wins: "Wins",
           winrate: "Win %",
-          bar: "Conversion",
+          bar: "Rate",
           allSouls: "All dragon souls",
           elder: "First Elder Dragon",
         };
@@ -408,9 +409,9 @@ function GoldAt15Table({ locale, data }: { locale: Locale; data: StudyData }) {
           bucket: "Avance d'or à 15 min",
           games: "Parties",
           wins: "Victoires",
-          winrate: "% victoire",
+          winrate: "% victoires",
           comeback: "% remontée",
-          bar: "Conversion",
+          bar: "Taux",
         }
       : {
           caption: "Game win rate by team gold lead at 15 minutes",
@@ -419,7 +420,7 @@ function GoldAt15Table({ locale, data }: { locale: Locale; data: StudyData }) {
           wins: "Wins",
           winrate: "Win %",
           comeback: "Comeback %",
-          bar: "Conversion",
+          bar: "Rate",
         };
 
   return (
@@ -481,15 +482,15 @@ function FirstObjectivesTable({ locale, data }: { locale: Locale; data: StudyDat
           games: "Parties",
           wins: "Victoires",
           winrate: "% victoires",
-          bar: "Conversion",
+          bar: "Taux",
         }
       : {
-          caption: "Win conversion rate for teams securing each first objective",
+          caption: "Win rate of the team that takes each first objective",
           objective: "First objective",
           games: "Games",
           wins: "Wins",
           winrate: "Win %",
-          bar: "Conversion",
+          bar: "Rate",
         };
 
   return (
@@ -554,13 +555,13 @@ function CoverageTables({ locale, data }: { locale: Locale; data: StudyData }) {
           total: "Total compétitif",
         }
       : {
-          eraCaption: "Riot match file coverage by era",
+          eraCaption: "Riot game file coverage by era",
           era: "Era",
           games: "Games",
-          ingame: "With Riot files",
+          ingame: "With Riot game files",
           rate: "Coverage",
           note: "Notes",
-          leagueCaption: "Riot match file coverage by competition",
+          leagueCaption: "Riot game file coverage by competition",
           competition: "Competition",
           others: (count: number) => `${count} other competitions`,
           total: "Competitive total",
@@ -673,34 +674,87 @@ function CoverageTables({ locale, data }: { locale: Locale; data: StudyData }) {
 type StudyContent = { dated: string; sections: ContentSection[] };
 
 function sideExtremes(data: StudyData | null) {
-  if (!data || data.side.leagues.length < 2) return null;
-  const sorted = [...data.side.leagues].sort((a, b) => share(a.blueWins, a.games) - share(b.blueWins, b.games));
+  if (!data) return null;
+  const rows = data.side.leagues.filter((row) => row.games > 0);
 
-  return { lowest: sorted[0], highest: sorted[sorted.length - 1] };
+  if (rows.length < 2) return null;
+  const sorted = [...rows].sort((a, b) => share(a.blueWins, a.games) - share(b.blueWins, b.games));
+  const lowest = sorted[0];
+  const highest = sorted[sorted.length - 1];
+
+  if (share(lowest.blueWins, lowest.games) <= 50) return null;
+
+  return { lowest, highest };
+}
+
+function soulSpread(locale: Locale, data: StudyData | null) {
+  if (!data || data.dragons.souls.length < 2) return null;
+  const top = data.dragons.souls[0];
+  const bottom = data.dragons.souls[data.dragons.souls.length - 1];
+  const diffTenths = Math.round(share(top.wins, top.games) * 10) - Math.round(share(bottom.wins, bottom.games) * 10);
+
+  return {
+    top,
+    bottom,
+    count: data.dragons.souls.length,
+    points: numberFormat(locale, 1, 1).format(Math.abs(diffTenths) / 10),
+  };
 }
 
 function objectiveByKey(data: StudyData | null, key: FirstObjectiveKey) {
-  return data?.firstObjectives.find((row) => row.key === key) ?? null;
+  const row = data?.firstObjectives.find((item) => item.key === key);
+
+  return row && row.games > 0 ? row : null;
 }
 
-function fr(data: StudyData | null): StudyContent {
+function highestObjective(data: StudyData | null) {
+  if (!data) return null;
+  const populated = data.firstObjectives.filter((row) => row.games > 0);
+
+  if (populated.length === 0) return null;
+
+  return [...populated].sort((a, b) => share(b.wins, b.games) - share(a.wins, a.games))[0];
+}
+
+function goldBucketsSummary(data: StudyData | null) {
+  if (!data || data.goldAt15.games === 0) return null;
+  const b1 = data.goldAt15.buckets.find((b) => b.key === "1_999");
+  const b3 = data.goldAt15.buckets.find((b) => b.key === "3000_3999");
+  const b5 = data.goldAt15.buckets.find((b) => b.key === "5000_plus");
+
+  if (!b1 || !b3 || !b5 || b1.games === 0 || b3.games === 0 || b5.games === 0) return null;
+
+  return { b1, b3, b5 };
+}
+
+function fr(rawData: StudyData | null): StudyContent {
+  const data = rawData && rawData.totalGames > 0 ? rawData : null;
   const released = data?.releaseDay ? day("fr", data.releaseDay) : null;
   const extremes = sideExtremes(data);
-  const topSoul = data?.dragons.souls[0];
-  const bottomSoul = data?.dragons.souls[data.dragons.souls.length - 1];
-  const bucket1k = data?.goldAt15.buckets.find((b) => b.key === "1_999");
-  const bucket3k = data?.goldAt15.buckets.find((b) => b.key === "3000_3999");
-  const bucket5k = data?.goldAt15.buckets.find((b) => b.key === "5000_plus");
+  const spread = soulSpread("fr", data);
+  const gold = goldBucketsSummary(data);
   const firstBlood = objectiveByKey(data, "first_blood");
   const firstDragon = objectiveByKey(data, "first_dragon");
   const firstTower = objectiveByKey(data, "first_tower");
   const firstBaron = objectiveByKey(data, "first_baron");
+  const topObjective = highestObjective(data);
+  const era2014 = data?.coverage.eras.find((row) => row.key === "2014_2015") ?? null;
+  const tied = data?.goldAt15.tiedGames ?? 0;
+
+  const tieSentence =
+    tied === 1
+      ? " La seule égalité exacte à 0 d'or ne figure pas dans les tranches."
+      : tied > 1
+        ? ` Les ${int("fr", tied)} égalités exactes à 0 d'or ne figurent pas dans les tranches.`
+        : "";
+
+  const yearRange = data?.yearMin && data?.yearMax ? ` entre ${data.yearMin} et ${data.yearMax}` : "";
 
   return {
     dated:
       data && released
-        ? `Calculé le ${released} sur ${int("fr", data.totalGames)} parties compétitives, dont ${int("fr", data.totalIngameGames)} avec fichiers Riot.`
-        : "Étude calculée au build sur les fichiers Riot de Farsight.",
+        ? `Données du ${released}. ${int("fr", data.totalGames)} parties compétitives, dont ${int("fr", data.totalIngameGames)} avec fichiers Riot.`
+        : "Chiffres calculés à chaque mise en ligne sur les fichiers Riot de Farsight.",
     sections: [
       {
         id: "methode",
@@ -709,8 +763,8 @@ function fr(data: StudyData | null): StudyContent {
           <>
             {data ? <SummaryStrip locale="fr" data={data} /> : <MissingNotice locale="fr" />}
             <p>
-              Chaque chiffre de cette page est calculé au moment du build sur la base Postgres de Farsight, dérivée de{" "}
-              <Ext href={LEAGUEPEDIA_URL}>Leaguepedia</Ext> sous licence{" "}
+              Chaque chiffre de cette page est calculé à chaque mise en ligne du site, pas chaque jour, sur la base
+              Postgres de Farsight, dérivée de <Ext href={LEAGUEPEDIA_URL}>Leaguepedia</Ext> sous licence{" "}
               <Ext href={CC_BY_SA_URL} rel="noreferrer license">
                 CC BY-SA 3.0
               </Ext>{" "}
@@ -720,7 +774,7 @@ function fr(data: StudyData | null): StudyContent {
               Les requêtes couvrent les phases officielles des {LEAGUE_COUNT} compétitions du périmètre : saison
               régulière, playoffs, play-in et tournoi principal.
               {data && data.qualifierGames > 0
-                ? ` Les ${int("fr", data.qualifierGames)} matchs de qualification régionale sont écartés des ${int("fr", data.allDbGames)} parties de la base, comme dans les réponses de l'agent.`
+                ? ` Les ${int("fr", data.qualifierGames)} parties de qualification, de promotion, de relégation et de placement sont écartées des ${int("fr", data.allDbGames)} parties de la base, comme dans les réponses de l'agent.`
                 : ""}
               {" "}Quand une donnée manque sur une partie ou sur un patch, elle reste absente du calcul et ne compte jamais
               comme zéro.
@@ -738,17 +792,16 @@ function fr(data: StudyData | null): StudyContent {
         label: "Côté bleu contre côté rouge",
         body: (
           <>
-            {data ? (
+            {data && data.side.overall.games > 0 ? (
               <>
                 <p>
-                  Sur {int("fr", data.side.overall.games)} parties compétitives décidées entre {data.yearMin} et{" "}
-                  {data.yearMax}, le côté bleu gagne{" "}
+                  Sur {int("fr", data.side.overall.games)} parties compétitives décidées{yearRange}, le côté bleu gagne{" "}
                   <strong className="text-blue">{pct("fr", data.side.overall.blueWins, data.side.overall.games)}</strong>{" "}
-                  des matchs contre{" "}
+                  des parties contre{" "}
                   <strong className="text-red">{pct("fr", data.side.overall.redWins, data.side.overall.games)}</strong>{" "}
                   pour le côté rouge.
                   {extremes
-                    ? ` Cet écart se retrouve dans chaque grande ligue, de ${pct("fr", extremes.lowest.blueWins, extremes.lowest.games)} ${frenchIn(extremes.lowest.short)} à ${pct("fr", extremes.highest.blueWins, extremes.highest.games)} ${frenchIn(extremes.highest.short)}.`
+                    ? ` Le côté bleu gagne plus souvent dans les compétitions du tableau, de ${pct("fr", extremes.lowest.blueWins, extremes.lowest.games)} ${frenchIn(extremes.lowest.short)} à ${pct("fr", extremes.highest.blueWins, extremes.highest.games)} ${frenchIn(extremes.highest.short)}.`
                     : ""}
                 </p>
                 <SideTable locale="fr" data={data} />
@@ -777,35 +830,49 @@ function fr(data: StudyData | null): StudyContent {
         label: "Âmes du dragon et dragon ancestral",
         body: (
           <>
-            {data ? (
+            {data && data.dragons.soulEligibleGames > 0 ? (
               <>
                 <p>
                   Depuis l&apos;arrivée des âmes du dragon au patch 9.23, une équipe obtient l&apos;âme dans{" "}
                   <strong>{pct("fr", data.dragons.soulGames, data.dragons.soulEligibleGames)}</strong> des{" "}
-                  {int("fr", data.dragons.soulEligibleGames)} parties avec chronologie. Cette équipe remporte la partie{" "}
-                  <strong className="text-accent">
-                    {pct("fr", data.dragons.soulWins, data.dragons.soulGames)}
-                  </strong>{" "}
-                  du temps.
-                  {topSoul && bottomSoul
-                    ? ` Les six éléments restent proches. L'${SOUL_NAMES.fr[topSoul.kind].toLowerCase()} arrive en tête à ${pct("fr", topSoul.wins, topSoul.games)}, contre ${pct("fr", bottomSoul.wins, bottomSoul.games)} pour l'${SOUL_NAMES.fr[bottomSoul.kind].toLowerCase()}.`
+                  {int("fr", data.dragons.soulEligibleGames)} parties avec chronologie.
+                  {data.dragons.soulGames > 0 ? (
+                    <>
+                      {" "}Cette équipe remporte la partie{" "}
+                      <strong className="text-accent">
+                        {pct("fr", data.dragons.soulWins, data.dragons.soulGames)}
+                      </strong>{" "}
+                      du temps.
+                    </>
+                  ) : null}
+                  {spread
+                    ? ` ${spread.points} points séparent les ${spread.count === 6 ? "six" : int("fr", spread.count)} éléments. L'${SOUL_NAMES.fr[spread.top.kind].toLowerCase()} arrive en tête à ${pct("fr", spread.top.wins, spread.top.games)}, contre ${pct("fr", spread.bottom.wins, spread.bottom.games)} pour l'${SOUL_NAMES.fr[spread.bottom.kind].toLowerCase()}.`
                     : ""}
                 </p>
                 <DragonSoulTable locale="fr" data={data} />
-                <p>
-                  Le dragon ancestral est tué dans {int("fr", data.dragons.elder.games)} des{" "}
-                  {int("fr", data.dragons.elder.timelineGames)} parties avec chronologie depuis le patch 6.9, soit{" "}
-                  {pct("fr", data.dragons.elder.games, data.dragons.elder.timelineGames)}. L&apos;équipe qui prend le
-                  premier dragon ancestral gagne{" "}
-                  <strong className="text-accent">
-                    {pct("fr", data.dragons.elder.firstWins, data.dragons.elder.games)}
-                  </strong>{" "}
-                  de ces matchs. Les deux équipes en prennent au moins un dans{" "}
-                  {int("fr", data.dragons.elder.bothSidesGames)} parties. Quand une seule équipe décroche un dragon
-                  ancestral, sur {int("fr", data.dragons.elder.soleSideGames)} parties, elle gagne{" "}
-                  <strong>{pct("fr", data.dragons.elder.soleSideWins, data.dragons.elder.soleSideGames)}</strong> du
-                  temps.
-                </p>
+                {data.dragons.elder.timelineGames > 0 && data.dragons.elder.games > 0 ? (
+                  <p>
+                    Le dragon ancestral est tué dans {int("fr", data.dragons.elder.games)} des{" "}
+                    {int("fr", data.dragons.elder.timelineGames)} parties avec chronologie depuis le patch 6.9, soit{" "}
+                    {pct("fr", data.dragons.elder.games, data.dragons.elder.timelineGames)}. L&apos;équipe qui prend le
+                    premier dragon ancestral gagne{" "}
+                    <strong className="text-accent">
+                      {pct("fr", data.dragons.elder.firstWins, data.dragons.elder.games)}
+                    </strong>{" "}
+                    de ces parties. Les deux équipes en prennent au moins un dans{" "}
+                    {int("fr", data.dragons.elder.bothSidesGames)} parties.
+                    {data.dragons.elder.soleSideGames > 0 ? (
+                      <>
+                        {" "}Quand une seule équipe décroche un dragon ancestral, sur{" "}
+                        {int("fr", data.dragons.elder.soleSideGames)} parties, elle gagne{" "}
+                        <strong>
+                          {pct("fr", data.dragons.elder.soleSideWins, data.dragons.elder.soleSideGames)}
+                        </strong>{" "}
+                        du temps.
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
               </>
             ) : (
               <MissingNotice locale="fr" />
@@ -831,14 +898,12 @@ function fr(data: StudyData | null): StudyContent {
         label: "Avance d'or à 15 minutes",
         body: (
           <>
-            {data ? (
+            {data && data.goldAt15.games > 0 ? (
               <>
                 <p>
-                  Sur {int("fr", data.goldAt15.games)} parties atteignant 15 minutes avec une chronologie, chaque tranche
-                  de 1 000 pièces d&apos;or d&apos;avance augmente le taux de victoire.
-                  {bucket1k && bucket3k && bucket5k
-                    ? ` Il passe de ${pct("fr", bucket1k.wins, bucket1k.games)} sous les +1 000 d'or à ${pct("fr", bucket3k.wins, bucket3k.games)} entre +3 000 et +3 999 d'or, puis atteint ${pct("fr", bucket5k.wins, bucket5k.games)} au-delà de +5 000 d'or. Seules ${pct("fr", bucket5k.games - bucket5k.wins, bucket5k.games)} des équipes menées de 5 000 d'or à 15 minutes remontent.`
-                    : ""}
+                  {gold
+                    ? `Sur ${int("fr", data.goldAt15.games)} parties atteignant 15 minutes avec une chronologie, le taux de victoire passe de ${pct("fr", gold.b1.wins, gold.b1.games)} sous les +1 000 d'or à ${pct("fr", gold.b3.wins, gold.b3.games)} entre +3 000 et +3 999 d'or, puis atteint ${pct("fr", gold.b5.wins, gold.b5.games)} à partir de +5 000 d'or. Seules ${pct("fr", gold.b5.games - gold.b5.wins, gold.b5.games)} des équipes menées d'au moins 5 000 d'or à 15 minutes remontent.`
+                    : `Sur ${int("fr", data.goldAt15.games)} parties atteignant 15 minutes avec une chronologie, le tableau classe le taux de victoire par tranche d'avance d'or.`}
                 </p>
                 <GoldAt15Table locale="fr" data={data} />
               </>
@@ -846,12 +911,9 @@ function fr(data: StudyData | null): StudyContent {
               <MissingNotice locale="fr" />
             )}
             <p className="text-xs text-muted">
-              La mesure à 15 minutes exige que la durée du match et la dernière trame de la chronologie atteignent 15:00,
-              avec une tolérance de 30 secondes sur l&apos;horodatage. Chaque partie non nulle compte une fois, du point
-              de vue de l&apos;équipe en tête.
-              {data && data.goldAt15.tiedGames > 0
-                ? ` Les ${int("fr", data.goldAt15.tiedGames)} égalité${data.goldAt15.tiedGames > 1 ? "s" : ""} exacte${data.goldAt15.tiedGames > 1 ? "s" : ""} à 0 d'or ne figurent pas dans les tranches.`
-                : ""}
+              Une partie compte si elle dure au moins 15 minutes et si sa chronologie donne l&apos;or à 15:00, à 30
+              secondes près. Chaque partie compte une fois, du côté de l&apos;équipe en tête.{tieSentence} Ces taux ne
+              prouvent pas une cause. Une équipe déjà en tête à 15 minutes garde souvent l&apos;avantage ensuite.
             </p>
             <ExploreLinks
               locale="fr"
@@ -869,11 +931,11 @@ function fr(data: StudyData | null): StudyContent {
         label: "Premiers objectifs",
         body: (
           <>
-            {data ? (
+            {data && topObjective ? (
               <>
                 <p>
                   {firstDragon && firstBlood && firstTower && firstBaron
-                    ? `Le premier dragon aboutit à une victoire dans ${pct("fr", firstDragon.wins, firstDragon.games)} des parties, et le first blood dans ${pct("fr", firstBlood.wins, firstBlood.games)}. La première tourelle fait monter ce taux à ${pct("fr", firstTower.wins, firstTower.games)}. Le premier baron Nashor atteint ${pct("fr", firstBaron.wins, firstBaron.games)}, le taux le plus élevé de ce tableau.`
+                    ? `L'équipe qui prend le premier dragon gagne ${pct("fr", firstDragon.wins, firstDragon.games)} des parties, et celle qui prend le first blood ${pct("fr", firstBlood.wins, firstBlood.games)}. Ce taux est de ${pct("fr", firstTower.wins, firstTower.games)} pour la première tourelle et de ${pct("fr", firstBaron.wins, firstBaron.games)} pour le premier baron Nashor${topObjective.key === "first_baron" ? ", le plus élevé du tableau" : ""}.`
                     : "Chaque premier objectif donne un taux de victoire différent entre le début et la fin de partie."}
                 </p>
                 <FirstObjectivesTable locale="fr" data={data} />
@@ -884,7 +946,8 @@ function fr(data: StudyData | null): StudyContent {
             <p className="text-xs text-muted">
               Les taux viennent des indicateurs de fin de partie des fichiers Riot. Chaque ligne ne compte que les parties
               où l&apos;objectif existait et a été pris. Le héraut débute au patch 5.22, et une partie finie sans baron
-              sort du dénominateur du premier baron.
+              sort du dénominateur du premier baron. Ces taux ne prouvent pas une cause. L&apos;équipe déjà en tête prend
+              plus souvent l&apos;objectif.
             </p>
             <ExploreLinks
               locale="fr"
@@ -922,19 +985,20 @@ function fr(data: StudyData | null): StudyContent {
                       Couverture partielle avant 2016, avec {int("fr", data.coverage.pre2016.ingame)} fichiers Riot sur{" "}
                       {int("fr", data.coverage.pre2016.games)} parties.
                     </strong>{" "}
-                    Aucun fichier Riot n&apos;existe entre 2011 et 2013. En 2014 et 2015, les fichiers match-v4 couvrent
-                    la moitié des matchs, avant l&apos;arrivée des dragons élémentaires au patch 6.9 et des âmes au
-                    patch 9.23.
-                  </li>
-                  <li>
-                    <strong>
-                      {pct("fr", data.coverage.from2016NonLpl.ingame, data.coverage.from2016NonLpl.games)} de couverture
-                      depuis 2016 hors LPL.
-                    </strong>{" "}
-                    Cela représente {int("fr", data.coverage.from2016NonLpl.ingame)} fichiers Riot sur{" "}
-                    {int("fr", data.coverage.from2016NonLpl.games)} parties.
+                    Leaguepedia n&apos;héberge aucun fichier Riot pour 2011 à 2013.
+                    {era2014 && era2014.games > 0
+                      ? ` En 2014 et 2015, les fichiers Riot couvrent ${pct("fr", era2014.ingame, era2014.games)} des parties, soit ${int("fr", era2014.ingame)} sur ${int("fr", era2014.games)}, avant l'arrivée des dragons élémentaires au patch 6.9 et des âmes au patch 9.23.`
+                      : ""}
                   </li>
                 </ul>
+                {data.coverage.from2016NonLpl.games > 0 ? (
+                  <p>
+                    Hors LPL,{" "}
+                    <strong>{pct("fr", data.coverage.from2016NonLpl.ingame, data.coverage.from2016NonLpl.games)}</strong>{" "}
+                    des parties ont un fichier Riot depuis 2016, soit {int("fr", data.coverage.from2016NonLpl.ingame)} sur{" "}
+                    {int("fr", data.coverage.from2016NonLpl.games)}.
+                  </p>
+                ) : null}
                 <CoverageTables locale="fr" data={data} />
               </>
             ) : (
@@ -946,9 +1010,9 @@ function fr(data: StudyData | null): StudyContent {
                     ligue chinoise, donc les stats en partie sont absentes pour cette ligue.
                   </li>
                   <li>
-                    <strong>Couverture partielle avant 2016.</strong> Aucun fichier Riot n&apos;existe avant 2014, et les
-                    fichiers match-v4 de 2014 et 2015 précèdent les dragons élémentaires du patch 6.9 et les âmes du
-                    patch 9.23.
+                    <strong>Couverture partielle avant 2016.</strong> Leaguepedia n&apos;héberge aucun fichier Riot avant
+                    2014, et les fichiers Riot de 2014 et 2015 précèdent les dragons élémentaires du patch 6.9 et les âmes
+                    du patch 9.23.
                   </li>
                 </ul>
               </>
@@ -973,24 +1037,34 @@ function fr(data: StudyData | null): StudyContent {
   };
 }
 
-function en(data: StudyData | null): StudyContent {
+function en(rawData: StudyData | null): StudyContent {
+  const data = rawData && rawData.totalGames > 0 ? rawData : null;
   const released = data?.releaseDay ? day("en", data.releaseDay) : null;
   const extremes = sideExtremes(data);
-  const topSoul = data?.dragons.souls[0];
-  const bottomSoul = data?.dragons.souls[data.dragons.souls.length - 1];
-  const bucket1k = data?.goldAt15.buckets.find((b) => b.key === "1_999");
-  const bucket3k = data?.goldAt15.buckets.find((b) => b.key === "3000_3999");
-  const bucket5k = data?.goldAt15.buckets.find((b) => b.key === "5000_plus");
+  const spread = soulSpread("en", data);
+  const gold = goldBucketsSummary(data);
   const firstBlood = objectiveByKey(data, "first_blood");
   const firstDragon = objectiveByKey(data, "first_dragon");
   const firstTower = objectiveByKey(data, "first_tower");
   const firstBaron = objectiveByKey(data, "first_baron");
+  const topObjective = highestObjective(data);
+  const era2014 = data?.coverage.eras.find((row) => row.key === "2014_2015") ?? null;
+  const tied = data?.goldAt15.tiedGames ?? 0;
+
+  const tieSentence =
+    tied === 1
+      ? " The 1 exact 0-gold tie is left out of the buckets."
+      : tied > 1
+        ? ` The ${int("en", tied)} exact 0-gold ties are left out of the buckets.`
+        : "";
+
+  const yearRange = data?.yearMin && data?.yearMax ? ` from ${data.yearMin} to ${data.yearMax}` : "";
 
   return {
     dated:
       data && released
-        ? `Computed on ${released} across ${int("en", data.totalGames)} competitive games, including ${int("en", data.totalIngameGames)} with Riot match files.`
-        : "Empirical study computed at build time from Farsight's Riot match files.",
+        ? `Data as of ${released}. ${int("en", data.totalGames)} competitive games, ${int("en", data.totalIngameGames)} of them with Riot game files.`
+        : "Figures computed at each deploy from Farsight's Riot game files.",
     sections: [
       {
         id: "methodology",
@@ -999,18 +1073,18 @@ function en(data: StudyData | null): StudyContent {
           <>
             {data ? <SummaryStrip locale="en" data={data} /> : <MissingNotice locale="en" />}
             <p>
-              Every number on this page is computed at build time from Farsight&apos;s Postgres database, derived from{" "}
-              <Ext href={LEAGUEPEDIA_URL}>Leaguepedia</Ext> under{" "}
+              Every number on this page is computed each time the site is deployed, not daily, from Farsight&apos;s
+              Postgres database, derived from <Ext href={LEAGUEPEDIA_URL}>Leaguepedia</Ext> under{" "}
               <Ext href={CC_BY_SA_URL} rel="noreferrer license">
                 CC BY-SA 3.0
               </Ext>{" "}
-              and the Riot match files hosted on the wiki. None of these figures are estimated or sampled.
+              and the Riot game files hosted on the wiki. None of these figures are estimated or sampled.
             </p>
             <p>
               The queries cover the official stages of the {LEAGUE_COUNT} scoped competitions: regular season, playoffs,
               play-in and main event.
               {data && data.qualifierGames > 0
-                ? ` The ${int("en", data.qualifierGames)} regional qualifier games are excluded from the ${int("en", data.allDbGames)} total games in the database, matching Farsight's query tools.`
+                ? ` The ${int("en", data.qualifierGames)} qualifier, promotion, relegation and placement games are left out of the ${int("en", data.allDbGames)} games in the database, matching Farsight's query tools.`
                 : ""}
               {" "}When a stat is missing for a game or patch, it stays out of that denominator and never counts as zero.
             </p>
@@ -1024,20 +1098,19 @@ function en(data: StudyData | null): StudyContent {
       },
       {
         id: "sides",
-        label: "Blue side vs Red side",
+        label: "Blue side vs red side",
         body: (
           <>
-            {data ? (
+            {data && data.side.overall.games > 0 ? (
               <>
                 <p>
-                  Across {int("en", data.side.overall.games)} decided competitive games from {data.yearMin} to{" "}
-                  {data.yearMax}, blue side wins{" "}
+                  Across {int("en", data.side.overall.games)} decided competitive games{yearRange}, blue side wins{" "}
                   <strong className="text-blue">{pct("en", data.side.overall.blueWins, data.side.overall.games)}</strong>{" "}
                   against{" "}
                   <strong className="text-red">{pct("en", data.side.overall.redWins, data.side.overall.games)}</strong>{" "}
                   for red side.
                   {extremes
-                    ? ` Every major competition tilts blue, from ${pct("en", extremes.lowest.blueWins, extremes.lowest.games)} ${englishIn(extremes.lowest.short)} to ${pct("en", extremes.highest.blueWins, extremes.highest.games)} ${englishIn(extremes.highest.short)}.`
+                    ? ` Blue side wins more often in the competitions below, from ${pct("en", extremes.lowest.blueWins, extremes.lowest.games)} ${englishIn(extremes.lowest.short)} to ${pct("en", extremes.highest.blueWins, extremes.highest.games)} ${englishIn(extremes.highest.short)}.`
                     : ""}
                 </p>
                 <SideTable locale="en" data={data} />
@@ -1046,7 +1119,7 @@ function en(data: StudyData | null): StudyContent {
               <MissingNotice locale="en" />
             )}
             <p className="text-xs text-muted">
-              Match winners come from Leaguepedia scoreboards, including the LPL. Each row covers that league&apos;s
+              Game winners come from Leaguepedia scoreboards, including the LPL. Each row covers that league&apos;s
               official era, with LCK from 2016 and LEC and LCS from 2019. Historical OGN Champions, EU LCS and NA LCS
               seasons stay in the overall total.
             </p>
@@ -1066,35 +1139,49 @@ function en(data: StudyData | null): StudyContent {
         label: "Dragon souls and Elder Dragon",
         body: (
           <>
-            {data ? (
+            {data && data.dragons.soulEligibleGames > 0 ? (
               <>
                 <p>
                   Since dragon souls arrived in patch 9.23, a team completes a soul in{" "}
                   <strong>{pct("en", data.dragons.soulGames, data.dragons.soulEligibleGames)}</strong> of{" "}
-                  {int("en", data.dragons.soulEligibleGames)} timeline games. That team wins{" "}
-                  <strong className="text-accent">
-                    {pct("en", data.dragons.soulWins, data.dragons.soulGames)}
-                  </strong>{" "}
-                  of the time.
-                  {topSoul && bottomSoul
-                    ? ` The six elements sit close together. ${SOUL_NAMES.en[topSoul.kind]} leads at ${pct("en", topSoul.wins, topSoul.games)}, while ${SOUL_NAMES.en[bottomSoul.kind]} is lowest at ${pct("en", bottomSoul.wins, bottomSoul.games)}.`
+                  {int("en", data.dragons.soulEligibleGames)} timeline games.
+                  {data.dragons.soulGames > 0 ? (
+                    <>
+                      {" "}That team wins{" "}
+                      <strong className="text-accent">
+                        {pct("en", data.dragons.soulWins, data.dragons.soulGames)}
+                      </strong>{" "}
+                      of the time.
+                    </>
+                  ) : null}
+                  {spread
+                    ? ` The ${spread.count === 6 ? "six" : int("en", spread.count)} elements are ${spread.points} points apart. ${SOUL_NAMES.en[spread.top.kind]} leads at ${pct("en", spread.top.wins, spread.top.games)}, and ${SOUL_NAMES.en[spread.bottom.kind]} is lowest at ${pct("en", spread.bottom.wins, spread.bottom.games)}.`
                     : ""}
                 </p>
                 <DragonSoulTable locale="en" data={data} />
-                <p>
-                  Elder Dragon is killed in {int("en", data.dragons.elder.games)} of{" "}
-                  {int("en", data.dragons.elder.timelineGames)} timeline games since patch 6.9, or{" "}
-                  {pct("en", data.dragons.elder.games, data.dragons.elder.timelineGames)}. The team that takes the first
-                  Elder wins{" "}
-                  <strong className="text-accent">
-                    {pct("en", data.dragons.elder.firstWins, data.dragons.elder.games)}
-                  </strong>{" "}
-                  of those games. Both teams take at least one Elder in {int("en", data.dragons.elder.bothSidesGames)}{" "}
-                  games. When only one side takes Elder, in {int("en", data.dragons.elder.soleSideGames)} games, that side
-                  wins{" "}
-                  <strong>{pct("en", data.dragons.elder.soleSideWins, data.dragons.elder.soleSideGames)}</strong> of the
-                  time.
-                </p>
+                {data.dragons.elder.timelineGames > 0 && data.dragons.elder.games > 0 ? (
+                  <p>
+                    Elder Dragon is killed in {int("en", data.dragons.elder.games)} of{" "}
+                    {int("en", data.dragons.elder.timelineGames)} timeline games since patch 6.9, or{" "}
+                    {pct("en", data.dragons.elder.games, data.dragons.elder.timelineGames)}. The team that takes the
+                    first Elder wins{" "}
+                    <strong className="text-accent">
+                      {pct("en", data.dragons.elder.firstWins, data.dragons.elder.games)}
+                    </strong>{" "}
+                    of those games. Both teams take at least one Elder in {int("en", data.dragons.elder.bothSidesGames)}{" "}
+                    games.
+                    {data.dragons.elder.soleSideGames > 0 ? (
+                      <>
+                        {" "}When only one side takes Elder, in {int("en", data.dragons.elder.soleSideGames)} games, that
+                        side wins{" "}
+                        <strong>
+                          {pct("en", data.dragons.elder.soleSideWins, data.dragons.elder.soleSideGames)}
+                        </strong>{" "}
+                        of the time.
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
               </>
             ) : (
               <MissingNotice locale="en" />
@@ -1120,14 +1207,12 @@ function en(data: StudyData | null): StudyContent {
         label: "Gold lead at 15 minutes",
         body: (
           <>
-            {data ? (
+            {data && data.goldAt15.games > 0 ? (
               <>
                 <p>
-                  Across {int("en", data.goldAt15.games)} games reaching 15 minutes with a timeline, each extra 1,000 gold
-                  at 15 minutes raises win probability.
-                  {bucket1k && bucket3k && bucket5k
-                    ? ` Win rate climbs from ${pct("en", bucket1k.wins, bucket1k.games)} under +1,000 gold to ${pct("en", bucket3k.wins, bucket3k.games)} between +3,000 and +3,999 gold, then reaches ${pct("en", bucket5k.wins, bucket5k.games)} past +5,000 gold. Only ${pct("en", bucket5k.games - bucket5k.wins, bucket5k.games)} of teams trailing by 5,000 gold at 15 minutes come back.`
-                    : ""}
+                  {gold
+                    ? `Across ${int("en", data.goldAt15.games)} games reaching 15 minutes with a timeline, the leading team's win rate goes from ${pct("en", gold.b1.wins, gold.b1.games)} under +1,000 gold to ${pct("en", gold.b3.wins, gold.b3.games)} between +3,000 and +3,999 gold, and reaches ${pct("en", gold.b5.wins, gold.b5.games)} from +5,000 gold upward. Only ${pct("en", gold.b5.games - gold.b5.wins, gold.b5.games)} of teams trailing by at least 5,000 gold at 15 minutes come back.`
+                    : `Across ${int("en", data.goldAt15.games)} games reaching 15 minutes with a timeline, the table groups win rates by gold lead band.`}
                 </p>
                 <GoldAt15Table locale="en" data={data} />
               </>
@@ -1135,11 +1220,9 @@ function en(data: StudyData | null): StudyContent {
               <MissingNotice locale="en" />
             )}
             <p className="text-xs text-muted">
-              A 15-minute snapshot requires both game duration and the final timeline frame to reach 15:00, within 30
-              seconds of the timestamp. Each non-tied game counts once from the leading team&apos;s side.
-              {data && data.goldAt15.tiedGames > 0
-                ? ` The ${int("en", data.goldAt15.tiedGames)} exact 0-gold tie${data.goldAt15.tiedGames === 1 ? "" : "s"} are left out of the buckets.`
-                : ""}
+              A game counts if it lasts at least 15 minutes and its timeline gives gold within 30 seconds of 15:00. Each
+              game counts once, from the leading team&apos;s side.{tieSentence} These rates do not prove a cause. A team
+              ahead at 15 minutes often keeps its edge later in the game.
             </p>
             <ExploreLinks
               locale="en"
@@ -1157,12 +1240,12 @@ function en(data: StudyData | null): StudyContent {
         label: "First objectives",
         body: (
           <>
-            {data ? (
+            {data && topObjective ? (
               <>
                 <p>
                   {firstDragon && firstBlood && firstTower && firstBaron
-                    ? `The team taking the first dragon wins ${pct("en", firstDragon.wins, firstDragon.games)} of games, and the team taking first blood wins ${pct("en", firstBlood.wins, firstBlood.games)}. First tower raises that rate to ${pct("en", firstTower.wins, firstTower.games)}. First Baron Nashor reaches ${pct("en", firstBaron.wins, firstBaron.games)}, the highest rate in this table.`
-                    : "Each first objective converts at a different rate from early game to late game."}
+                    ? `The team taking the first dragon wins ${pct("en", firstDragon.wins, firstDragon.games)} of games, and the team taking first blood wins ${pct("en", firstBlood.wins, firstBlood.games)}. The rate is ${pct("en", firstTower.wins, firstTower.games)} for first tower and ${pct("en", firstBaron.wins, firstBaron.games)} for first Baron Nashor${topObjective.key === "first_baron" ? ", the highest in this table" : ""}.`
+                    : "Each first objective pairs with a different win rate from early game to late game."}
                 </p>
                 <FirstObjectivesTable locale="en" data={data} />
               </>
@@ -1170,9 +1253,10 @@ function en(data: StudyData | null): StudyContent {
               <MissingNotice locale="en" />
             )}
             <p className="text-xs text-muted">
-              These rates come from the post-game objective flags in Riot match files. Each row counts only games where
+              These rates come from the post-game objective flags in Riot game files. Each row counts only games where
               the objective existed and was killed. Rift Herald begins in patch 5.22, and games ending without a Baron
-              leave the First Baron denominator.
+              leave the First Baron denominator. These rates do not prove a cause. The team already ahead takes the
+              objective more often.
             </p>
             <ExploreLinks
               locale="en"
@@ -1187,7 +1271,7 @@ function en(data: StudyData | null): StudyContent {
       },
       {
         id: "coverage",
-        label: "Riot match file coverage and gaps",
+        label: "Riot game file coverage and gaps",
         body: (
           <>
             {data ? (
@@ -1195,32 +1279,34 @@ function en(data: StudyData | null): StudyContent {
                 <p>
                   Scoreboards and drafts cover all {int("en", data.totalGames)} competitive games. In-game stats, such as
                   gold at 15 minutes, elemental dragons, souls and first objectives, come only from the{" "}
-                  <strong>{int("en", data.totalIngameGames)} Riot match files</strong> hosted on Leaguepedia. Two gaps
+                  <strong>{int("en", data.totalIngameGames)} Riot game files</strong> hosted on Leaguepedia. Two gaps
                   explain nearly every missing game.
                 </p>
                 <ul className="list-disc space-y-2 pl-5 marker:text-muted">
                   <li>
-                    <strong>No Riot match files across {int("en", data.coverage.lplGames)} LPL games.</strong> Leaguepedia
+                    <strong>No Riot game files across {int("en", data.coverage.lplGames)} LPL games.</strong> Leaguepedia
                     hosts none for the Chinese league, and Farsight imports neither Oracle&apos;s Elixir nor live feeds.
                     LPL games count toward blue and red side win rates, never toward in-game sections.
                   </li>
                   <li>
                     <strong>
-                      Partial pre-2016 coverage, with {int("en", data.coverage.pre2016.ingame)} Riot match files out of{" "}
+                      Partial pre-2016 coverage, with {int("en", data.coverage.pre2016.ingame)} Riot game files out of{" "}
                       {int("en", data.coverage.pre2016.games)} games.
                     </strong>{" "}
-                    No Riot match files exist from 2011 to 2013. In 2014 and 2015, match-v4 files cover half the games,
-                    before elemental dragons in patch 6.9 and dragon souls in patch 9.23.
-                  </li>
-                  <li>
-                    <strong>
-                      {pct("en", data.coverage.from2016NonLpl.ingame, data.coverage.from2016NonLpl.games)} coverage from
-                      2016 onward outside the LPL.
-                    </strong>{" "}
-                    That equals {int("en", data.coverage.from2016NonLpl.ingame)} Riot match files out of{" "}
-                    {int("en", data.coverage.from2016NonLpl.games)} games.
+                    Leaguepedia hosts no Riot game files for 2011 to 2013.
+                    {era2014 && era2014.games > 0
+                      ? ` In 2014 and 2015, Riot game files cover ${pct("en", era2014.ingame, era2014.games)} of games, or ${int("en", era2014.ingame)} of ${int("en", era2014.games)}, before elemental dragons in patch 6.9 and dragon souls in patch 9.23.`
+                      : ""}
                   </li>
                 </ul>
+                {data.coverage.from2016NonLpl.games > 0 ? (
+                  <p>
+                    Outside the LPL,{" "}
+                    <strong>{pct("en", data.coverage.from2016NonLpl.ingame, data.coverage.from2016NonLpl.games)}</strong>{" "}
+                    of games since 2016 have a Riot game file, or {int("en", data.coverage.from2016NonLpl.ingame)} of{" "}
+                    {int("en", data.coverage.from2016NonLpl.games)}.
+                  </p>
+                ) : null}
                 <CoverageTables locale="en" data={data} />
               </>
             ) : (
@@ -1228,12 +1314,13 @@ function en(data: StudyData | null): StudyContent {
                 <MissingNotice locale="en" />
                 <ul className="list-disc space-y-2 pl-5 marker:text-muted">
                   <li>
-                    <strong>No Riot match files for the LPL.</strong> Leaguepedia hosts none for the Chinese league, so
+                    <strong>No Riot game files for the LPL.</strong> Leaguepedia hosts none for the Chinese league, so
                     in-game statistics are absent for that league.
                   </li>
                   <li>
-                    <strong>Partial pre-2016 coverage.</strong> No Riot match files exist before 2014, and 2014 and 2015
-                    match-v4 files predate elemental dragons in patch 6.9 and dragon souls in patch 9.23.
+                    <strong>Partial pre-2016 coverage.</strong> Leaguepedia hosts no Riot game files before 2014, and the
+                    Riot game files from 2014 and 2015 predate elemental dragons in patch 6.9 and dragon souls in patch
+                    9.23.
                   </li>
                 </ul>
               </>
