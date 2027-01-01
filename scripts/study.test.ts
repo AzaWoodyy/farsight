@@ -44,6 +44,7 @@ describe("computeStudy", () => {
 
         expect(html).not.toContain("entre  et ");
         expect(html).not.toContain("from  to ");
+        expect(html).not.toContain("0,0 %");
         expect(html).not.toContain("0,0\u00a0%");
         expect(html).not.toContain("0.0%");
       }
@@ -200,6 +201,70 @@ describe("computeStudy", () => {
       await db.close();
     }
   });
+
+  test("gates 2016 Elder timeline eligibility on numeric patch 6.9+ and never promotes a 2nd Elder past a NULL-side 1st Elder", async () => {
+    const db = await testDb();
+
+    try {
+      await db.exec(`
+        INSERT INTO leagues (id, name, short_name, region, is_international) VALUES
+          (1, 'Mid-Season Invitational', 'MSI', 'International', 1),
+          (2, 'LoL Champions Korea', 'LCK', 'Korea', 0);
+
+        INSERT INTO teams (id, name) VALUES
+          (1, 'T1'), (2, 'Gen.G');
+
+        INSERT INTO tournaments (id, page, event_page, stage, name, league_id, year) VALUES
+          (1, 'MSI 2016/Main Event', 'MSI 2016', 'main_event', 'MSI 2016', 1, 2016),
+          (2, 'LCK 2016 Summer', 'LCK 2016 Summer', 'season', 'LCK 2016 Summer', 2, 2016),
+          (3, 'LCK 2024 Summer', 'LCK 2024 Summer', 'season', 'LCK 2024 Summer', 2, 2024);
+
+        INSERT INTO games (id, tournament_id, blue_team_id, red_team_id, winner_side, patch, played_at) VALUES
+          (1, 2, 1, 2, 1, '6.9', 1463000000),
+          (2, 1, 1, 2, 1, '6.8', 1463500000),
+          (3, 2, 1, 2, 1, '6.10', 1462000000),
+          (4, 2, 1, 2, 1, '6.8.1', 1464000000),
+          (5, 2, 1, 2, 1, NULL, 1464500000),
+          (6, 2, 1, 2, 1, 'unparseable', 1461000000),
+          (7, 3, 1, 2, 1, '14.12', 1720000000),
+          (8, 3, 1, 2, 2, '14.12', 1720003600);
+
+        INSERT INTO game_riot (game_id, riot_key, stats_page, json_version, has_timeline, side_swapped) VALUES
+          (1, 'r1', 'V4 data:1', 4, 1, 0),
+          (2, 'r2', 'V4 data:2', 4, 1, 0),
+          (3, 'r3', 'V4 data:3', 4, 1, 0),
+          (4, 'r4', 'V4 data:4', 4, 1, 0),
+          (5, 'r5', 'V4 data:5', 4, 1, 0),
+          (6, 'r6', 'V4 data:6', 4, 1, 0),
+          (7, 'r7', 'V5 data:7', 5, 1, 0),
+          (8, 'r8', 'V5 data:8', 5, 1, 0);
+
+        INSERT INTO game_team_stats (game_id, side, elder_dragons) VALUES
+          (1, 1, 0), (1, 2, 0),
+          (2, 1, 0), (2, 2, 0),
+          (3, 1, 0), (3, 2, 0),
+          (4, 1, 0), (4, 2, 0),
+          (5, 1, 0), (5, 2, 0),
+          (6, 1, 0), (6, 2, 0),
+          (7, 1, 1), (7, 2, 0),
+          (8, 1, 0), (8, 2, 1);
+
+        INSERT INTO game_dragons (game_id, seq, team_seq, side, kind, time_s) VALUES
+          (1, 1, 1, 1, 'infernal', 600),
+          (7, 5, NULL, NULL, 'elder', 2100),
+          (7, 6, 1, 1, 'elder', 2500),
+          (8, 5, 1, 2, 'elder', 2200);
+      `);
+
+      const data = await computeStudy(db);
+
+      expect(data.dragons.elder.timelineGames).toBe(5);
+      expect(data.dragons.elder.games).toBe(1);
+      expect(data.dragons.elder.firstWins).toBe(1);
+    } finally {
+      await db.close();
+    }
+  });
 });
 
 describe("parseStudyData and readStudyData", () => {
@@ -245,6 +310,67 @@ describe("parseStudyData and readStudyData", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
       await db.close();
+    }
+  });
+
+  test("caches parsed StudyData in memory across repeated readStudyData calls", () => {
+    const dir = mkdtempSync(join(tmpdir(), "farsight-study-cache-"));
+
+    const sample = {
+      built: null,
+      releaseDay: null,
+      yearMin: null,
+      yearMax: null,
+      totalGames: 0,
+      totalIngameGames: 0,
+      allDbGames: 0,
+      allDbIngameGames: 0,
+      qualifierGames: 0,
+      firstIngameYear: null,
+      side: { overall: { games: 0, blueWins: 0, redWins: 0 }, leagues: [] },
+      dragons: {
+        soulEligibleGames: 0,
+        soulGames: 0,
+        soulWins: 0,
+        souls: [],
+        elder: { timelineGames: 0, games: 0, firstWins: 0, bothSidesGames: 0, soleSideGames: 0, soleSideWins: 0 },
+      },
+      goldAt15: { games: 0, tiedGames: 0, buckets: [] },
+      firstObjectives: [],
+      coverage: {
+        lplGames: 0,
+        pre2016: { games: 0, ingame: 0 },
+        from2016NonLpl: { games: 0, ingame: 0 },
+        eras: [],
+        majorLeagues: [],
+        otherLeagues: { count: 0, games: 0, ingame: 0 },
+      },
+    };
+
+    try {
+      const target = join(dir, STUDY_DATA_FILE);
+
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, JSON.stringify(sample));
+
+      const proc = Bun.spawnSync(
+        [
+          process.execPath,
+          "-e",
+          `import { rmSync } from "node:fs";
+           import { readStudyData } from ${JSON.stringify(DATA_MODULE)};
+           const first = readStudyData();
+           rmSync(${JSON.stringify(target)});
+           const second = readStudyData();
+           console.log(JSON.stringify({ sameRef: first === second, nonNull: first !== null }));`,
+        ],
+        { cwd: dir, stderr: "pipe", stdout: "pipe" },
+      );
+
+      expect(proc.exitCode).toBe(0);
+      expect(JSON.parse(proc.stdout.toString())).toEqual({ sameRef: true, nonNull: true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

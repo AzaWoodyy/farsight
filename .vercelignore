@@ -16,3 +16,5 @@ next-env.d.ts
 /.neon/
 # Generated at build time by study:build.
 /src/app/study/study-data.generated.json
+# Generated at build time by competitions:build.
+/src/app/competitions/.generated/

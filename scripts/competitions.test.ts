@@ -12,9 +12,21 @@ import {
 } from "../src/app/competitions/catalog";
 import { fallbackHub, fallbackIndex, parseCompetitionHub, parseCompetitionIndex } from "../src/app/competitions/schema";
 import { routeMetadata } from "../src/app/i18n/metadata";
+import type { Answer } from "../src/lib/agent/types";
+import type { Db } from "../src/lib/db";
 import { LEAGUES } from "../src/lib/domain/leagues";
 import { LOCALES } from "../src/lib/locale";
-import { countFranchiseTitles, dedupeSources, sliceAtTieBoundary, soleTitleLeader, standingsSummary } from "./competitions/build";
+import {
+  assertChampionAnswer,
+  countFranchiseTitles,
+  dedupeSources,
+  highlightOf,
+  parseChampionRow,
+  queryCompetitionCoverage,
+  sliceAtTieBoundary,
+  soleTitleLeader,
+  standingsSummary,
+} from "./competitions/build";
 import { expandPagePaths } from "./pages-without-db";
 
 test("curated competition catalog stays bounded, unique, and mapped to real leagues", () => {
@@ -192,6 +204,8 @@ test("countFranchiseTitles, soleTitleLeader, and standingsSummary stay consisten
 
   const lckEditions = [
     ...Array.from({ length: 6 }, (_, i) => ({ year: 2013 + i, winner: "SK Telecom T1" })),
+    { year: 2013, winner: "SK Telecom T1 2" },
+    { year: 2014, winner: "SK Telecom T1 K" },
     ...Array.from({ length: 2 }, (_, i) => ({ year: 2020 + i, winner: "T1" })),
     ...Array.from({ length: 7 }, (_, i) => ({ year: 2022 + i, winner: "Gen.G" })),
   ];
@@ -199,14 +213,33 @@ test("countFranchiseTitles, soleTitleLeader, and standingsSummary stay consisten
   const lckLeaders = countFranchiseTitles(lckEditions, franchises, { T1: "t1.png", "Gen.G": "geng.png" }, {});
   const lckSole = soleTitleLeader(lckLeaders);
 
-  expect(lckLeaders[0]).toEqual({ team: "T1", titles: 8, icon: "t1.png", tone: null });
+  expect(lckLeaders[0]).toEqual({ team: "T1", titles: 10, icon: "t1.png", tone: null });
   expect(lckSole?.team).toBe(lckLeaders[0]?.team);
-  expect(lckSole?.titles).toBe(8);
+  expect(lckSole?.titles).toBe(10);
 
   const summary = standingsSummary("LCK", lckEditions, lckLeaders, "Gen.G");
 
-  expect(summary.fr).toContain("T1 (8), Gen.G (7)");
-  expect(summary.en).toContain("T1 (8), Gen.G (7)");
+  expect(summary.fr).toContain("T1 (10), Gen.G (7)");
+  expect(summary.en).toContain("T1 (10), Gen.G (7)");
+
+  const lflEditions = [
+    ...Array.from({ length: 3 }, (_, i) => ({ year: 2019 + i, winner: "Team-LDLC" })),
+    ...Array.from({ length: 3 }, (_, i) => ({ year: 2022 + i, winner: "LDLC OL" })),
+    ...Array.from({ length: 3 }, (_, i) => ({ year: 2024 + i, winner: "Karmine Corp Blue" })),
+    ...Array.from({ length: 3 }, (_, i) => ({ year: 2020 + i, winner: "Misfits Premier" })),
+    ...Array.from({ length: 2 }, (_, i) => ({ year: 2019 + i, winner: "GamersOrigin" })),
+  ];
+
+  const lflLeaders = countFranchiseTitles(lflEditions, franchises, { "Team-LDLC": "ldlc.png" }, {});
+
+  expect(lflLeaders[0]).toEqual({ team: "LDLC OL", titles: 6, icon: "ldlc.png", tone: null });
+  expect(soleTitleLeader(lflLeaders)?.team).toBe("LDLC OL");
+  expect(soleTitleLeader(lflLeaders)?.titles).toBe(6);
+
+  const lflSummary = standingsSummary("LFL", lflEditions, lflLeaders, "Karmine Corp Blue");
+
+  expect(lflSummary.fr).toContain("Plus titrés : LDLC OL (6), Karmine Corp Blue (3), Misfits Premier (3).");
+  expect(lflSummary.en).toContain("Most titles: LDLC OL (6), Karmine Corp Blue (3), Misfits Premier (3).");
 
   const worldsLeaders = countFranchiseTitles(
     [
@@ -225,9 +258,9 @@ test("countFranchiseTitles, soleTitleLeader, and standingsSummary stay consisten
   const tiedLeaders = countFranchiseTitles(
     [
       ...Array.from({ length: 3 }, () => ({ winner: "Karmine Corp Blue" })),
-      ...Array.from({ length: 3 }, () => ({ winner: "LDLC OL" })),
       ...Array.from({ length: 3 }, () => ({ winner: "Misfits Premier" })),
-      ...Array.from({ length: 3 }, () => ({ winner: "Team-LDLC" })),
+      ...Array.from({ length: 3 }, () => ({ winner: "Vitality.Bee" })),
+      ...Array.from({ length: 3 }, () => ({ winner: "BK ROG Esports" })),
       ...Array.from({ length: 2 }, () => ({ winner: "GamersOrigin" })),
     ],
     franchises,
@@ -236,12 +269,12 @@ test("countFranchiseTitles, soleTitleLeader, and standingsSummary stay consisten
   );
 
   expect(soleTitleLeader(tiedLeaders)).toBeNull();
-  expect(tiedLeaders.map((l) => l.team)).toEqual(["Karmine Corp Blue", "LDLC OL", "Misfits Premier", "Team-LDLC", "GamersOrigin"]);
+  expect(tiedLeaders.map((l) => l.team)).toEqual(["BK ROG Esports", "Karmine Corp Blue", "Misfits Premier", "Vitality.Bee", "GamersOrigin"]);
 
-  const lflSummary = standingsSummary("LFL", [{ year: 2019, winner: "LDLC OL" }, { year: 2026, winner: "Team-LDLC" }], tiedLeaders, "Team-LDLC");
+  const tiedSummary = standingsSummary("LFL", [{ year: 2019, winner: "Misfits Premier" }, { year: 2026, winner: "Vitality.Bee" }], tiedLeaders, "Vitality.Bee");
 
-  expect(lflSummary.fr).toContain("Karmine Corp Blue (3), LDLC OL (3), Misfits Premier (3), Team-LDLC (3)");
-  expect(lflSummary.en).toContain("Karmine Corp Blue (3), LDLC OL (3), Misfits Premier (3), Team-LDLC (3)");
+  expect(tiedSummary.fr).toContain("BK ROG Esports (3), Karmine Corp Blue (3), Misfits Premier (3), Vitality.Bee (3)");
+  expect(tiedSummary.en).toContain("BK ROG Esports (3), Karmine Corp Blue (3), Misfits Premier (3), Vitality.Bee (3)");
 
   const worldsDominant = countFranchiseTitles(
     [
@@ -277,4 +310,150 @@ test("countFranchiseTitles, soleTitleLeader, and standingsSummary stay consisten
       3,
     ).map((l) => l.team),
   ).toEqual(["RNG", "Gen.G", "T1"]);
+});
+
+function stubAnswer(overrides: Partial<Answer> & { route?: Answer["meta"]["route"] } = {}): Answer {
+  const { route = "champion_ranking", ...rest } = overrides;
+
+  return {
+    title: "Test",
+    summary: "Summary",
+    rows: [],
+    table: {
+      columns: ["rank", "champion", "picks", "bans", "presence", "winrate", "kda"],
+      rows: [[1, "Azir", 42, 18, 60, 54.8, 4.12]],
+    },
+    timeline: null,
+    scoreboard: null,
+    versus: null,
+    teams: null,
+    roster: null,
+    champion: null,
+    pool: null,
+    runes: null,
+    series: null,
+    icons: { Azir: "azir.png" },
+    iconTones: {},
+    teamLeagues: {},
+    profiles: [],
+    sources: [],
+    followUps: [],
+    notes: [],
+    meta: {
+      route,
+      sqlAvailable: false,
+      input: null,
+      players: [],
+      teams: [],
+      champion: null,
+      league: null,
+      rowCount: 1,
+      totals: {},
+      ambiguities: [],
+      attempts: 1,
+      unread: [],
+      empty: null,
+    },
+    ...rest,
+  };
+}
+
+test("champion answer guards reject wrong routes and missing champion columns", () => {
+  const valid = stubAnswer();
+
+  expect(() => assertChampionAnswer(valid, "worlds", "presenceFr")).not.toThrow();
+  expect(parseChampionRow(valid, valid.table!.rows[0]!, 1)).toEqual({
+    rank: 1,
+    champion: "Azir",
+    icon: "azir.png",
+    picks: 42,
+    bans: 18,
+    presence: 60,
+    winrate: 54.8,
+    kda: 4.12,
+  });
+  expect(highlightOf(valid)).toEqual({
+    champion: "Azir",
+    icon: "azir.png",
+    picks: 42,
+    bans: 18,
+    presence: 60,
+    winrate: 54.8,
+  });
+
+  const emptyValid = stubAnswer({ table: { columns: ["rank", "champion", "picks", "bans", "presence", "winrate", "kda"], rows: [] } });
+
+  expect(() => assertChampionAnswer(emptyValid, "worlds", "bestWinrateFr")).not.toThrow();
+  expect(highlightOf(emptyValid)).toBeNull();
+
+  const wrongRoute = stubAnswer({ route: "sql" });
+
+  expect(() => assertChampionAnswer(wrongRoute, "worlds", "mostPickedFr")).toThrow("mostPickedFr");
+
+  const missingCol = stubAnswer({ table: { columns: ["rank", "player", "kills"], rows: [[1, "Faker", 10]] } });
+
+  expect(() => assertChampionAnswer(missingCol, "worlds", "mostBannedFr")).toThrow("mostBannedFr");
+  expect(() => parseChampionRow(missingCol, missingCol.table!.rows[0]!, 1)).toThrow('missing "champion" column');
+  expect(() => highlightOf(missingCol)).toThrow('missing "champion" column');
+
+  const noTable = stubAnswer({ table: null });
+
+  expect(() => assertChampionAnswer(noTable, "worlds", "presenceEn")).toThrow("presenceEn");
+  expect(() => highlightOf(noTable)).toThrow('missing "champion" column');
+});
+
+test("queryCompetitionCoverage filters coverage, seasons, and Riot counts to main competition stages", async () => {
+  const queries: string[] = [];
+
+  const mockDb = {
+    // SAFETY: queryCompetitionCoverage only invokes db.query and never reads db.pool.
+    pool: {} as Db["pool"],
+    query: async (sql: string) => {
+      queries.push(sql);
+
+      if (sql.includes("GROUP BY league")) {
+        return [
+          { league: "LoL The Champions", games: 400, ingame: 0, year_from: 2012, year_to: 2015, first_ingame: null },
+          { league: "LoL Champions Korea", games: 2100, ingame: 1900, year_from: 2016, year_to: 2026, first_ingame: 2016 },
+        ];
+      }
+
+      if (sql.includes("COUNT(DISTINCT year)")) return [{ seasons: 15 }];
+
+      if (sql.includes("blue_wins")) return [{ games: 2500, blue_wins: 1325, red_wins: 1175, avg_length_s: 1950 }];
+
+      if (sql.includes("HAVING COUNT(*)")) return [{ year: 2026 }];
+
+      return [];
+    },
+  } satisfies Db;
+
+  const lck = competitionSpec("lck")!;
+  const result = await queryCompetitionCoverage(mockDb, lck);
+
+  expect(queries).toHaveLength(4);
+
+  for (const sql of queries) {
+    expect(sql).toContain("FROM v_games");
+    expect(sql).not.toContain("v_ingame_coverage");
+    expect(sql).toContain("stage IN ('main_event', 'play_in', 'season', 'playoffs')");
+  }
+
+  expect(result.coverage).toEqual({
+    yearFrom: 2012,
+    yearTo: 2026,
+    seasons: 15,
+    games: 2500,
+    ingameGames: 1900,
+    firstIngameYear: 2016,
+    mainStageGames: 2500,
+    blueWins: 1325,
+    redWins: 1175,
+    avgLengthS: 1950,
+    members: [
+      { name: "LoL The Champions", short: "OGN Champions", games: 400, ingame: 0 },
+      { name: "LoL Champions Korea", short: "LCK", games: 2100, ingame: 1900 },
+    ],
+  });
+  expect(result.metaSeason).toBe(2026);
 });
