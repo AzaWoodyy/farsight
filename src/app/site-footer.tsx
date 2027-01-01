@@ -51,6 +51,12 @@ export function SiteFooter({ locale }: { locale: Locale }) {
         <Link className={`tap ${TEXT_LINK}`} href={PATHS.how[locale]}>
           {footer.how}
         </Link>
+        <Link className={`tap ${TEXT_LINK}`} href={PATHS.compare[locale]}>
+          {footer.compare}
+        </Link>
+        <Link className={`tap ${TEXT_LINK}`} href={PATHS.study[locale]}>
+          {footer.study}
+        </Link>
         <Link className={`tap ${TEXT_LINK}`} href={PATHS.legal[locale]}>
           {footer.legal}
         </Link>

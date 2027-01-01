@@ -19,6 +19,8 @@ const fr = {
       "Questions enregistrées sans adresse IP ni identifiant, envoyées au modèle de langage et visibles dans l'adresse de la page : évite d'y mettre des informations personnelles.",
     riot: "Farsight n'est ni approuvé ni sponsorisé par Riot Games.",
     how: "Comment Farsight fonctionne",
+    compare: "Comparatif",
+    study: "Étude des données",
     legal: "Mentions légales et confidentialité",
   },
   share: {
@@ -89,6 +91,8 @@ const en: Shell = {
       "Questions are logged without an IP address or an identifier, sent to the language model and visible in the page address: avoid personal information.",
     riot: "Farsight isn't endorsed or sponsored by Riot Games.",
     how: "How Farsight works",
+    compare: "Compare tools",
+    study: "Data study",
     legal: "Legal notice and privacy",
   },
   share: {

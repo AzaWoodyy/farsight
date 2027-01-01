@@ -1,4 +1,4 @@
-import type { Metadata, MetadataRoute } from "next";
+import type { Metadata, MetadataRoute, ResolvingMetadata } from "next";
 import { absoluteUrl, SITE } from "../brand/site";
 import { DEFAULT_LOCALE, isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
 import { SHELL } from "./shell";
@@ -36,6 +36,29 @@ export function pageMetadata(locale: Locale, page: PageKey, text?: { title: stri
     openGraph: { type: "website", locale: OG_LOCALE[locale], siteName: SITE.name, ...text, url: path },
     twitter: { card: "summary_large_image", ...text },
   };
+}
+
+export async function resolvedPageMetadata(
+  locale: Locale,
+  page: PageKey,
+  text: { title: string; description: string },
+  parent: ResolvingMetadata,
+  type: "website" | "article" = "website",
+): Promise<Metadata> {
+  const path = PATHS[page][locale];
+  const alternates = { canonical: path, languages: languages(page, locale, (p) => p) };
+  const resolved = await parent;
+  const ogImages = resolved.openGraph?.images;
+  const twitterImages = resolved.twitter?.images ?? ogImages;
+  const openGraph: NonNullable<Metadata["openGraph"]> = { type, locale: OG_LOCALE[locale], siteName: SITE.name, ...text, url: path };
+
+  if (ogImages) openGraph.images = ogImages;
+
+  const twitter: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", ...text };
+
+  if (twitterImages) twitter.images = twitterImages;
+
+  return { ...text, alternates, openGraph, twitter };
 }
 
 export function sitemapEntries(lastModified: Partial<Record<PageKey, string>> = {}): MetadataRoute.Sitemap {
