@@ -481,10 +481,12 @@ export async function fetchGscSection(
       }
     }
 
+    const dateRowLimit = Math.min(25_000, Math.max(DIMENSION_LIMITS.date, windows.days));
+
     const overallDaily = await queryGsc(
       credentials.siteUrl,
       token,
-      gscQueryBody(windows.current, "overall", ["date"], DIMENSION_LIMITS.date),
+      gscQueryBody(windows.current, "overall", ["date"], dateRowLimit),
       fetchImpl,
     );
 
@@ -494,7 +496,7 @@ export async function fetchGscSection(
       const aiDaily = await queryGsc(
         credentials.siteUrl,
         token,
-        gscQueryBody(windows.current, "generativeAi", ["date"], DIMENSION_LIMITS.date),
+        gscQueryBody(windows.current, "generativeAi", ["date"], dateRowLimit),
         fetchImpl,
       );
 

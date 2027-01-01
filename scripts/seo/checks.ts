@@ -122,15 +122,18 @@ export async function runTechnicalChecks(siteUrl: string, fetchImpl: FetchLike =
   for (const entry of parsedSitemap.urls) {
     try {
       const response = await fetchImpl(entry.loc, { redirect: "manual", signal: AbortSignal.timeout(15_000) });
+      await response.body?.cancel();
       urlChecks.push({ url: entry.loc, status: response.status, ok: response.status === 200, error: null });
     } catch (err) {
       urlChecks.push({ url: entry.loc, status: null, ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  const robotsOk = robotsRes.status === 200;
-  const sitemapOk = sitemapRes.status === 200 && parsedSitemap.urls.length > 0;
-  const llmsOk = llmsRes.status === 200;
+  const robotsSitemaps = robotsRes.status === 200 ? parseRobotsSitemaps(robotsRes.text) : [];
+  const llmsBytes = llmsRes.status === 200 ? Buffer.byteLength(llmsRes.text, "utf8") : 0;
+  const robotsOk = robotsRes.status === 200 && robotsSitemaps.length > 0;
+  const sitemapOk = sitemapRes.status === 200 && parsedSitemap.urls.length > 0 && parsedSitemap.foreignUrls === 0;
+  const llmsOk = llmsRes.status === 200 && llmsBytes > 0;
   const urlsOk = urlChecks.length > 0 && urlChecks.every((u) => u.ok);
 
   return {
@@ -139,7 +142,7 @@ export async function runTechnicalChecks(siteUrl: string, fetchImpl: FetchLike =
       url: robotsUrl,
       status: robotsRes.status,
       ok: robotsOk,
-      sitemaps: robotsOk ? parseRobotsSitemaps(robotsRes.text) : [],
+      sitemaps: robotsSitemaps,
       error: robotsRes.error,
     },
     sitemap: {
@@ -155,7 +158,7 @@ export async function runTechnicalChecks(siteUrl: string, fetchImpl: FetchLike =
       url: llmsUrl,
       status: llmsRes.status,
       ok: llmsOk,
-      bytes: llmsOk ? Buffer.byteLength(llmsRes.text, "utf8") : 0,
+      bytes: llmsBytes,
       error: llmsRes.error,
     },
     urls: urlChecks,

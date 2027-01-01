@@ -198,11 +198,19 @@ function checksMarkdown(checks: SeoReportPayload["checks"]): string[] {
     return lines;
   }
 
+  const sitemapDetails =
+    checks.sitemap.error ??
+    [
+      `${checks.sitemap.urlCount} URLs`,
+      ...(checks.sitemap.foreignUrls > 0 ? [`foreign URLs: ${checks.sitemap.foreignUrls}`] : []),
+      `latest lastmod: ${checks.sitemap.latestLastmod ?? "none"}`,
+    ].join(", ");
+
   lines.push(
     "| Endpoint | HTTP | Status | Details |",
     "|---|---|---|---|",
     `| \`/robots.txt\` | ${checks.robots.status ?? "err"} | ${checks.robots.ok ? "ok" : "fail"} | ${checks.robots.error ?? (checks.robots.sitemaps.length ? `sitemaps: ${checks.robots.sitemaps.length}` : "no Sitemap directive")} |`,
-    `| \`/sitemap.xml\` | ${checks.sitemap.status ?? "err"} | ${checks.sitemap.ok ? "ok" : "fail"} | ${checks.sitemap.error ?? `${checks.sitemap.urlCount} URLs, latest lastmod: ${checks.sitemap.latestLastmod ?? "none"}`} |`,
+    `| \`/sitemap.xml\` | ${checks.sitemap.status ?? "err"} | ${checks.sitemap.ok ? "ok" : "fail"} | ${sitemapDetails} |`,
     `| \`/llms.txt\` | ${checks.llms.status ?? "err"} | ${checks.llms.ok ? "ok" : "fail"} | ${checks.llms.error ?? `${checks.llms.bytes} bytes`} |`,
     "",
   );

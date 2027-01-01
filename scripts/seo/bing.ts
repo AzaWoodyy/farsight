@@ -156,6 +156,17 @@ async function fetchBingMethod(
   return parsed.d;
 }
 
+function redactBingApiKey(message: string, apiKey: string): string {
+  let safe = message;
+  const secrets = [...new Set([encodeURIComponent(apiKey), apiKey].filter(Boolean))].sort((a, b) => b.length - a.length);
+
+  for (const secret of secrets) {
+    safe = safe.replaceAll(secret, "[REDACTED]");
+  }
+
+  return safe.replace(/apikey=[^&\s]+/gi, "apikey=[REDACTED]");
+}
+
 export async function fetchBingSection(
   siteUrl: string,
   apiKey: string,
@@ -183,6 +194,8 @@ export async function fetchBingSection(
       queries: summarizeBingRows(queryRows, windows),
     };
   } catch (err) {
-    return { status: "error", error: err instanceof Error ? err.message : String(err) };
+    const raw = err instanceof Error ? err.message : String(err);
+
+    return { status: "error", error: redactBingApiKey(raw, apiKey) };
   }
 }
