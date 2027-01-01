@@ -48,6 +48,9 @@ export function SiteFooter({ locale }: { locale: Locale }) {
         {footer.privacy} {footer.riot}
       </p>
       <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+        <Link className={`tap ${TEXT_LINK}`} href={PATHS.competitions[locale]}>
+          {footer.competitions}
+        </Link>
         <Link className={`tap ${TEXT_LINK}`} href={PATHS.how[locale]}>
           {footer.how}
         </Link>

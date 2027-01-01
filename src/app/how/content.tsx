@@ -4,6 +4,7 @@ import { MAX_ROWS } from "@/lib/agent/guard";
 import { SQL_TIMEOUT_MS } from "@/lib/db/generated-query";
 import { YEAR_MIN } from "@/lib/domain/years";
 import { type ContentSection, Ext } from "../content-page";
+import { competitionForLeague, competitionPath } from "../competitions/catalog";
 import { SITE } from "../brand/site";
 import { type Locale, PATHS } from "../i18n/locales";
 import { CC_BY_SA_URL, TEXT_LINK } from "../site-footer";
@@ -82,15 +83,20 @@ function Coverage({ locale, facts, text }: { locale: Locale; facts: Facts; text:
           </tr>
         </thead>
         <tbody>
-          {facts.leagues.map((l) => (
-            <tr key={l.name}>
-              <th scope="row" className={`${cell} font-normal`}>
-                {l.short} <span className="text-muted">· {l.name}</span>
-              </th>
-              <td className={figure}>{count(locale, l.games)}</td>
-              <td className={`${figure} ${l.ingame ? "" : "text-accent"}`}>{count(locale, l.ingame)}</td>
-            </tr>
-          ))}
+          {facts.leagues.map((l) => {
+            const hub = competitionForLeague(l.name);
+
+            return (
+              <tr key={l.name}>
+                <th scope="row" className={`${cell} font-normal`}>
+                  {hub ? <In href={competitionPath(locale, hub.slug)}>{l.short}</In> : l.short}{" "}
+                  <span className="text-muted">· {l.name}</span>
+                </th>
+                <td className={figure}>{count(locale, l.games)}</td>
+                <td className={`${figure} ${l.ingame ? "" : "text-accent"}`}>{count(locale, l.ingame)}</td>
+              </tr>
+            );
+          })}
         </tbody>
         <tfoot>
           <tr className="font-semibold">
