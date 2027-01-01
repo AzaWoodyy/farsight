@@ -14,6 +14,7 @@ import { fallbackHub, fallbackIndex, parseCompetitionHub, parseCompetitionIndex 
 import { routeMetadata, routeMetadataWithImages } from "../src/app/i18n/metadata";
 import { LEAGUES } from "../src/lib/domain/leagues";
 import { LOCALES } from "../src/lib/locale";
+import { dedupeSources, soleTitleLeader } from "./competitions/build";
 import { expandPagePaths } from "./pages-without-db";
 
 test("curated competition catalog stays bounded, unique, and mapped to real leagues", () => {
@@ -142,4 +143,41 @@ test("expandPagePaths expands prerendered dynamic routes and rejects unexpanded 
   expect(() => expandPagePaths({ "/(fr)/competitions/[slug]/page": "/competitions/[slug]" }, {})).toThrow(
     "has no prerendered paths",
   );
+});
+
+test("dedupeSources keeps active meta, records, Riot data, and newest standings ahead of oldest editions", () => {
+  const oldStandings = Array.from({ length: 20 }, (_, i) => ({
+    label: `Leaguepedia — Event ${2007 + i}`,
+    url: `https://lol.fandom.com/wiki/Event_${2007 + i}`,
+  }));
+
+  const sources = dedupeSources(
+    { wikiPage: "LCK" },
+    [
+      [
+        { label: "Leaguepedia — LCK 2026", url: "https://lol.fandom.com/wiki/LCK_2026" },
+        { label: "Riot Data Dragon — champions", url: "https://ddragon.leagueoflegends.com/api/versions.json" },
+      ],
+      [{ label: "Leaguepedia — Faker", url: "https://lol.fandom.com/wiki/Faker" }],
+      [{ label: "Leaguepedia — PostgameJsonMetadata", url: "https://lol.fandom.com/wiki/Special:CargoTables/PostgameJsonMetadata" }],
+    ],
+    oldStandings,
+  );
+
+  const urls = sources.map((s) => s.url);
+
+  expect(urls).toContain("https://lol.fandom.com/wiki/LCK");
+  expect(urls).toContain("https://lol.fandom.com/wiki/LCK_2026");
+  expect(urls).toContain("https://ddragon.leagueoflegends.com/api/versions.json");
+  expect(urls).toContain("https://lol.fandom.com/wiki/Faker");
+  expect(urls).toContain("https://lol.fandom.com/wiki/Special:CargoTables/PostgameJsonMetadata");
+  expect(urls).toContain("https://lol.fandom.com/wiki/Event_2026");
+  expect(urls.indexOf("https://lol.fandom.com/wiki/Event_2026")).toBeLessThan(urls.indexOf("https://lol.fandom.com/wiki/Event_2015"));
+});
+
+test("soleTitleLeader returns null on a tie for first and the leader when strictly ahead", () => {
+  expect(soleTitleLeader([])).toBeNull();
+  expect(soleTitleLeader([{ team: "SK Telecom T1", titles: 3 }, { team: "T1", titles: 3 }])).toBeNull();
+  expect(soleTitleLeader([{ team: "G2 Esports", titles: 20 }, { team: "Fnatic", titles: 7 }])).toEqual({ team: "G2 Esports", titles: 20 });
+  expect(soleTitleLeader([{ team: "Bilibili Gaming", titles: 1 }])).toEqual({ team: "Bilibili Gaming", titles: 1 });
 });

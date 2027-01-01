@@ -17,7 +17,7 @@ const META_SEASON_MIN_GAMES = 40;
 const STANDINGS_LIMIT = 12;
 const CHAMPIONS_LIMIT = 10;
 const RECORDS_LIMIT = 8;
-const SOURCES_LIMIT = 15;
+const SOURCES_LIMIT = 30;
 
 const CoverageRow = z.object({
   league: z.string(),
@@ -88,7 +88,7 @@ function highlightOf(answer: Answer): ChampionHighlight | null {
   };
 }
 
-function dedupeSources(spec: CompetitionSpec, answers: Answer[]): Source[] {
+export function dedupeSources(spec: Pick<CompetitionSpec, "wikiPage">, priority: Source[][], standings: Source[]): Source[] {
   const seen = new Set<string>();
   const out: Source[] = [];
 
@@ -100,11 +100,21 @@ function dedupeSources(spec: CompetitionSpec, answers: Answer[]): Source[] {
 
   push({ label: `Leaguepedia — ${spec.wikiPage}`, url: wikiUrl(spec.wikiPage) });
 
-  for (const answer of answers) {
-    for (const source of answer.sources) push(source);
+  for (const list of priority) {
+    for (const source of list) push(source);
   }
 
+  for (const source of [...standings].reverse()) push(source);
+
   return out.slice(0, SOURCES_LIMIT);
+}
+
+export function soleTitleLeader(leaders: { team: string; titles: number }[]): { team: string; titles: number } | null {
+  const first = leaders[0];
+
+  if (!first || leaders[1]?.titles === first.titles) return null;
+
+  return first;
 }
 
 function countTitles(editions: { winner: string }[], icons: Record<string, string>, tones: Record<string, "dark" | "light">) {
@@ -287,7 +297,12 @@ async function buildHub(spec: CompetitionSpec, releaseDay: string | null): Promi
       : null;
 
   const questions = curatedQuestions(spec, metaSeason);
-  const sources = dedupeSources(spec, [standingsFr, presenceFr, recordsFr, ...(dragonsFr ? [dragonsFr] : [])]);
+
+  const sources = dedupeSources(
+    spec,
+    [presenceFr.sources, recordsFr.sources, ...(dragonsFr ? [dragonsFr.sources] : [])],
+    standingsFr.sources,
+  );
 
   if (columnIndex(presenceEn, "champion") < 0) {
     throw new Error(`competitions:build: English champion ranking failed for ${spec.slug} (${presenceEn.meta.route})`);
@@ -342,6 +357,8 @@ async function buildHub(spec: CompetitionSpec, releaseDay: string | null): Promi
     sources,
   });
 
+  const soleLeader = soleTitleLeader(leaders);
+
   const indexEntry: CompetitionIndexEntry = {
     slug: spec.slug,
     yearFrom,
@@ -350,8 +367,8 @@ async function buildHub(spec: CompetitionSpec, releaseDay: string | null): Promi
     ingameGames,
     latestChampion: latestWithWinner?.winner ?? null,
     latestYear: latestWithWinner?.year ?? null,
-    mostTitlesTeam: leaders[0]?.team ?? null,
-    mostTitlesCount: leaders[0]?.titles ?? 0,
+    mostTitlesTeam: soleLeader?.team ?? null,
+    mostTitlesCount: soleLeader?.titles ?? 0,
   };
 
   return { hub, indexEntry };
@@ -403,4 +420,4 @@ async function main() {
   process.exit(0);
 }
 
-await main();
+if (import.meta.main) await main();
