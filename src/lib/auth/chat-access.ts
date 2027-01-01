@@ -1,4 +1,5 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
+import { io } from "next/cache";
 import { z } from "zod";
 
 export type ChatAccess = { state: "anonymous" } | { state: "pending"; userId: string } | { state: "allowed"; userId: string };
@@ -12,6 +13,7 @@ const GrantClaim = z.object({ metadata: z.object({ chat: z.literal(true) }) });
 const remembered = new Map<string, { allowed: boolean; until: number }>();
 
 async function allowed(userId: string): Promise<boolean> {
+  await io();
   const known = remembered.get(userId);
 
   if (known && known.until > Date.now()) return known.allowed;
