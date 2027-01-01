@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fetchBingSection, parseWcfDate, summarizeBingRows } from "./seo/bing";
@@ -18,6 +18,7 @@ import {
 } from "./seo/gsc";
 import { checkReportDir, type FetchLike, loadEnv, pickReportFiles, writePrivateReport } from "./seo/io";
 import { formatSeoReportMarkdown, type SeoReportPayload } from "./seo/report-markdown";
+import { runSeoReport } from "./seo-report";
 
 const tempDirs: string[] = [];
 
@@ -201,6 +202,37 @@ describe("GSC request and aggregation", () => {
     expect(pages.map((r) => r.key)).toEqual(["https://example.test/a", "https://example.test/b"]);
     expect(pages[0].current.position).toBeNull();
   });
+
+  test("requests enough date rows when days exceeds 100 for both overall and generativeAi", async () => {
+    const windows = dateWindows(new Date("2026-12-31T00:00:00Z"), 180, 3);
+    const queries: { scope: string; dimensions?: string[]; rowLimit: number }[] = [];
+
+    const mockFetch: FetchLike = async (_input, init) => {
+      const req = JSON.parse(String(init?.body ?? "{}"));
+      queries.push(req);
+
+      return new Response(
+        JSON.stringify({ rows: [{ keys: req.dimensions ? ["2026-12-28"] : [], clicks: 10, impressions: 100, ctr: 0.1, position: 5 }] }),
+        { status: 200 },
+      );
+    };
+
+    const section = await fetchGscSection(
+      { siteUrl: "https://example.test/", accessToken: "token", clientId: "", clientSecret: "", refreshToken: "" },
+      windows,
+      mockFetch,
+    );
+
+    expect(section.status).toBe("ok");
+
+    const dateQueries = queries.filter((q) => q.dimensions?.includes("date"));
+
+    expect(dateQueries).toHaveLength(2);
+    expect(dateQueries.map((q) => ({ scope: q.scope, rowLimit: q.rowLimit }))).toEqual([
+      { scope: "overall", rowLimit: 180 },
+      { scope: "generativeAi", rowLimit: 180 },
+    ]);
+  });
 });
 
 describe("Bing Webmaster API", () => {
@@ -243,37 +275,129 @@ describe("Bing Webmaster API", () => {
       expect(section.error).not.toContain(secret);
     }
   });
+
+  test("redacts the API key when fetch throws a network error containing the URL", async () => {
+    const secret = "secret-key";
+    const windows = dateWindows(new Date("2026-12-31T00:00:00Z"), 28, 3);
+
+    const mockFetch: FetchLike = async () => {
+      throw new Error(
+        `Unable to connect to https://ssl.bing.com/webmaster/api.svc/json/GetPageStats?siteUrl=https%3A%2F%2Fexample.test&apikey=${secret}`,
+      );
+    };
+
+    const section = await fetchBingSection("https://example.test", secret, windows, mockFetch);
+
+    expect(section.status).toBe("error");
+
+    if (section.status !== "error") return;
+
+    const payload: SeoReportPayload = {
+      generatedAt: "2026-12-31T12:00:00.000Z",
+      siteUrl: "https://example.test",
+      windows,
+      gsc: { status: "skipped", reason: "unconfigured", hint: "Set GSC" },
+      bing: section,
+      checks: { status: "skipped", reason: "--no-checks requested" },
+    };
+
+    const markdown = formatSeoReportMarkdown(payload);
+    const json = JSON.stringify(payload);
+
+    for (const output of [section.error, markdown, json]) {
+      expect(output).not.toContain(secret);
+    }
+
+    const encodedSecret = "sec+ret/key=1";
+
+    const encodedFetch: FetchLike = async () => {
+      throw new Error(
+        `Fetch failed for https://ssl.bing.com/webmaster/api.svc/json/GetPageStats?siteUrl=https%3A%2F%2Fexample.test&apikey=${encodeURIComponent(encodedSecret)} (raw ${encodedSecret}, fallback apikey=other-leaked-token)`,
+      );
+    };
+
+    const encodedSection = await fetchBingSection("https://example.test", encodedSecret, windows, encodedFetch);
+
+    expect(encodedSection.status).toBe("error");
+
+    if (encodedSection.status === "error") {
+      expect(encodedSection.error).not.toContain(encodedSecret);
+      expect(encodedSection.error).not.toContain(encodeURIComponent(encodedSecret));
+      expect(encodedSection.error).not.toContain("other-leaked-token");
+    }
+
+    const outDir = makeTempDir("seo-bing-redact-");
+    const stdoutLines: string[] = [];
+    const stderrLines: string[] = [];
+
+    const exitCode = await runSeoReport(["--no-checks", "--site=https://example.test", `--out=${outDir}`], {
+      now: new Date("2026-12-31T12:00:00Z"),
+      fetchImpl: mockFetch,
+      envFiles: [],
+      baseEnv: { BING_WEBMASTER_API_KEY: secret },
+      stdout: (line) => stdoutLines.push(line),
+      stderr: (line) => stderrLines.push(line),
+    });
+
+    const stdoutText = stdoutLines.join("\n");
+    const writtenJson = readFileSync(join(outDir, "report-2026-12-31.json"), "utf8");
+    const writtenMd = readFileSync(join(outDir, "report-2026-12-31.md"), "utf8");
+
+    expect(exitCode).toBe(1);
+
+    for (const output of [stdoutText, stderrLines.join("\n"), writtenJson, writtenMd]) {
+      expect(output).not.toContain(secret);
+    }
+
+    expect(JSON.parse(stdoutText).bing.error).toContain("apikey=[REDACTED]");
+  });
 });
 
 describe("technical checks", () => {
   test("parses robots, sitemap with lastmod, llms.txt, and verifies HTTP 200 on sitemap URLs", async () => {
-    const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+    const sitemapWithForeignXml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://example.test</loc><lastmod>2026-12-20</lastmod></url>
   <url><loc>https://example.test/en</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://other.test/ignored</loc><lastmod>2026-12-29</lastmod></url>
 </urlset>`;
 
+    const cleanSitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://example.test</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://example.test/en</loc><lastmod>2026-12-24</lastmod></url>
+</urlset>`;
+
     expect(parseRobotsSitemaps("User-agent: *\nSitemap: https://example.test/sitemap.xml\n")).toEqual([
       "https://example.test/sitemap.xml",
     ]);
 
-    const parsed = parseSitemap(sitemapXml, "https://example.test");
+    const parsed = parseSitemap(sitemapWithForeignXml, "https://example.test");
 
     expect(parsed.urls).toHaveLength(2);
     expect(parsed.foreignUrls).toBe(1);
     expect(parsed.latestLastmod).toBe("2026-12-24");
+
+    const cancelledUrls: string[] = [];
 
     const mockFetch: FetchLike = async (input) => {
       const url = String(input);
 
       if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nSitemap: https://example.test/sitemap.xml", { status: 200 });
 
-      if (url.endsWith("/sitemap.xml")) return new Response(sitemapXml, { status: 200 });
+      if (url.endsWith("/sitemap.xml")) return new Response(cleanSitemapXml, { status: 200 });
 
       if (url.endsWith("/llms.txt")) return new Response("# Example\n", { status: 200 });
 
-      if (url === "https://example.test" || url === "https://example.test/en") return new Response("ok", { status: 200 });
+      if (url === "https://example.test" || url === "https://example.test/en") {
+        const stream = new ReadableStream({
+          cancel() {
+            cancelledUrls.push(url);
+          },
+        });
+
+        return new Response(stream, { status: 200 });
+      }
 
       return new Response("not found", { status: 404 });
     };
@@ -285,6 +409,135 @@ describe("technical checks", () => {
     expect(result.sitemap.latestLastmod).toBe("2026-12-24");
     expect(result.llms.ok).toBe(true);
     expect(result.urls.every((u) => u.status === 200)).toBe(true);
+    expect(cancelledUrls).toEqual(["https://example.test", "https://example.test/en"]);
+  });
+
+  test("fails robots check when robots.txt has no Sitemap directive", async () => {
+    const sitemapXml = `<urlset><url><loc>https://example.test/</loc></url></urlset>`;
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = String(input);
+
+      if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { status: 200 });
+
+      if (url.endsWith("/sitemap.xml")) return new Response(sitemapXml, { status: 200 });
+
+      if (url.endsWith("/llms.txt")) return new Response("# Example\n", { status: 200 });
+
+      return new Response("ok", { status: 200 });
+    };
+
+    const result = await runTechnicalChecks("https://example.test", mockFetch);
+
+    expect(result.robots.status).toBe(200);
+    expect(result.robots.sitemaps).toEqual([]);
+    expect(result.robots.ok).toBe(false);
+    expect(result.allOk).toBe(false);
+  });
+
+  test("fails sitemap check when sitemap has foreign URLs and surfaces foreignUrls in markdown", async () => {
+    const sitemapXml = `<urlset>
+      <url><loc>https://example.test/</loc><lastmod>2026-12-24</lastmod></url>
+      <url><loc>https://other.test/ignored</loc><lastmod>2026-12-29</lastmod></url>
+    </urlset>`;
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = String(input);
+
+      if (url.endsWith("/robots.txt")) return new Response("Sitemap: https://example.test/sitemap.xml\n", { status: 200 });
+
+      if (url.endsWith("/sitemap.xml")) return new Response(sitemapXml, { status: 200 });
+
+      if (url.endsWith("/llms.txt")) return new Response("# Example\n", { status: 200 });
+
+      return new Response("ok", { status: 200 });
+    };
+
+    const result = await runTechnicalChecks("https://example.test", mockFetch);
+
+    expect(result.sitemap.status).toBe(200);
+    expect(result.sitemap.foreignUrls).toBe(1);
+    expect(result.sitemap.ok).toBe(false);
+    expect(result.allOk).toBe(false);
+
+    const md = formatSeoReportMarkdown({
+      generatedAt: "2026-12-31T12:00:00.000Z",
+      siteUrl: "https://example.test",
+      windows: dateWindows(new Date("2026-12-31T00:00:00Z"), 28, 3),
+      gsc: { status: "skipped", reason: "skipped", hint: "" },
+      bing: { status: "skipped", reason: "skipped", hint: "" },
+      checks: result,
+    });
+
+    expect(md).toContain("| `/sitemap.xml` | 200 | fail |");
+    expect(md).toContain("foreign URLs: 1");
+  });
+
+  test("fails llms check when llms.txt is empty", async () => {
+    const sitemapXml = `<urlset><url><loc>https://example.test/</loc></url></urlset>`;
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = String(input);
+
+      if (url.endsWith("/robots.txt")) return new Response("Sitemap: https://example.test/sitemap.xml\n", { status: 200 });
+
+      if (url.endsWith("/sitemap.xml")) return new Response(sitemapXml, { status: 200 });
+
+      if (url.endsWith("/llms.txt")) return new Response("", { status: 200 });
+
+      return new Response("ok", { status: 200 });
+    };
+
+    const result = await runTechnicalChecks("https://example.test", mockFetch);
+
+    expect(result.llms.status).toBe(200);
+    expect(result.llms.bytes).toBe(0);
+    expect(result.llms.ok).toBe(false);
+    expect(result.allOk).toBe(false);
+  });
+
+  test("exits with code 1 in --checks-only mode when technical checks fail and 0 when they pass", async () => {
+    let llmsBody = "";
+
+    const server = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const { pathname, origin } = new URL(req.url);
+
+        if (pathname === "/robots.txt") return new Response(`User-agent: *\nSitemap: ${origin}/sitemap.xml\n`, { status: 200 });
+
+        if (pathname === "/sitemap.xml") {
+          return new Response(`<urlset><url><loc>${origin}/</loc></url></urlset>`, { status: 200 });
+        }
+
+        if (pathname === "/llms.txt") return new Response(llmsBody, { status: 200 });
+
+        return new Response("ok", { status: 200 });
+      },
+    });
+
+    try {
+      const outDir = makeTempDir("seo-checks-cli-");
+      const site = `http://127.0.0.1:${server.port}`;
+
+      const failedProc = Bun.spawn(
+        ["bun", resolve(import.meta.dirname, "seo-report.ts"), "--checks-only", `--site=${site}`, `--out=${outDir}`],
+        { stdout: "pipe", stderr: "pipe" },
+      );
+
+      expect(await failedProc.exited).toBe(1);
+
+      llmsBody = "# Example\n";
+
+      const passedProc = Bun.spawn(
+        ["bun", resolve(import.meta.dirname, "seo-report.ts"), "--checks-only", `--site=${site}`, `--out=${outDir}`],
+        { stdout: "pipe", stderr: "pipe" },
+      );
+
+      expect(await passedProc.exited).toBe(0);
+    } finally {
+      server.stop(true);
+    }
   });
 });
 
