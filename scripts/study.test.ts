@@ -373,4 +373,68 @@ describe("parseStudyData and readStudyData", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test("renders hub links and statistical caveats in both locales without claiming a soul leads", () => {
+    const sample = parseStudyData(
+      JSON.stringify({
+        built: "2027-01-01T05:00:00.000Z",
+        releaseDay: "2027-01-01",
+        yearMin: 2011,
+        yearMax: 2026,
+        totalGames: 100,
+        totalIngameGames: 80,
+        allDbGames: 105,
+        allDbIngameGames: 82,
+        qualifierGames: 5,
+        firstIngameYear: 2014,
+        side: {
+          overall: { games: 100, blueWins: 53, redWins: 47 },
+          leagues: [
+            { short: "Worlds", name: "World Championship", yearMin: 2011, yearMax: 2026, games: 60, blueWins: 32, redWins: 28 },
+            { short: "LCS", name: "League of Legends Championship Series", yearMin: 2019, yearMax: 2026, games: 40, blueWins: 21, redWins: 19 },
+          ],
+        },
+        dragons: {
+          soulEligibleGames: 80,
+          soulGames: 40,
+          soulWins: 34,
+          souls: [
+            { kind: "hextech", games: 20, wins: 17 },
+            { kind: "infernal", games: 20, wins: 17 },
+          ],
+          elder: { timelineGames: 80, games: 10, firstWins: 8, bothSidesGames: 1, soleSideGames: 9, soleSideWins: 7 },
+        },
+        goldAt15: { games: 0, tiedGames: 0, buckets: [] },
+        firstObjectives: [],
+        coverage: {
+          lplGames: 10,
+          pre2016: { games: 10, ingame: 2 },
+          from2016NonLpl: { games: 80, ingame: 78 },
+          eras: [],
+          majorLeagues: [
+            { short: "Worlds", name: "World Championship", games: 60, ingame: 55 },
+            { short: "LCS", name: "League of Legends Championship Series", games: 40, ingame: 25 },
+          ],
+          otherLeagues: { count: 0, games: 0, ingame: 0 },
+        },
+      }),
+    );
+
+    const frHtml = studyContent("fr", sample).sections.map((s) => renderToStaticMarkup(s.body)).join("\n");
+    const enHtml = studyContent("en", sample).sections.map((s) => renderToStaticMarkup(s.body)).join("\n");
+
+    expect(frHtml).toContain('href="/competitions/worlds"');
+    expect(frHtml).toContain('href="/competitions/lcs"');
+    expect(frHtml).toContain("LTA North");
+    expect(frHtml).not.toContain("arrive en tête");
+    expect(frHtml).toContain("hextech et chemtech");
+    expect(frHtml).toContain("bruit d&#x27;échantillonnage");
+
+    expect(enHtml).toContain('href="/en/competitions/worlds"');
+    expect(enHtml).toContain('href="/en/competitions/lcs"');
+    expect(enHtml).toContain("LTA North");
+    expect(enHtml).not.toContain("leads at");
+    expect(enHtml).toContain("Hextech and Chemtech");
+    expect(enHtml).toContain("sampling noise");
+  });
 });

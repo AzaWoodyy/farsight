@@ -117,14 +117,36 @@ test("competition routes emit reciprocal hreflang, self-canonical, and WebPage +
 
   expect(indexRaw).not.toContain("<");
   expect(hubRaw).not.toContain("<");
+  expect(indexRaw).not.toContain("dateModified");
+  expect(hubRaw).not.toContain("dateModified");
+  expect(indexRaw).not.toContain("#app-");
+  expect(hubRaw).not.toContain("#app-");
 
   const indexGraph = JSON.parse(indexRaw)["@graph"];
   const hubGraph = JSON.parse(hubRaw)["@graph"];
 
   expect(indexGraph.map((n: { "@type": string }) => n["@type"])).toEqual(["WebPage", "BreadcrumbList"]);
+  expect(indexGraph[0].about).toEqual({ "@type": "VideoGame", name: "League of Legends", alternateName: "LoL" });
   expect(hubGraph.map((n: { "@type": string }) => n["@type"])).toEqual(["WebPage", "BreadcrumbList"]);
+  expect(hubGraph[0].about).toEqual([
+    {
+      "@type": "Thing",
+      name: worlds.name.en,
+      alternateName: worlds.short,
+      sameAs: "https://lol.fandom.com/wiki/World_Championship",
+    },
+    { "@type": "VideoGame", name: "League of Legends", alternateName: "LoL" },
+  ]);
   expect(hubGraph[1].itemListElement).toHaveLength(3);
   expect(hubGraph[1].itemListElement[2].item).toBe(`https://askfarsight.com${competitionPath("en", "worlds")}`);
+
+  const datedIndex = JSON.parse(competitionIndexJsonLd("fr", "2027-01-01"))["@graph"];
+  const datedHub = JSON.parse(competitionHubJsonLd("en", worlds, "2027-01-01"))["@graph"];
+
+  expect(datedIndex[0].dateModified).toBe("2027-01-01");
+  expect(datedHub[0].dateModified).toBe("2027-01-01");
+  expect(competitionIndexJsonLd("fr", null)).not.toContain("dateModified");
+  expect(competitionHubJsonLd("en", worlds, null)).not.toContain("dateModified");
 });
 
 test("expandPagePaths expands prerendered dynamic routes and rejects unexpanded dynamic routes", () => {

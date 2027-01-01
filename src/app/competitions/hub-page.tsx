@@ -109,6 +109,7 @@ const COPY = {
       soulWins: "Victoires",
       soulWinrate: "Win % âme",
     },
+    studyLink: "Comparer sur toutes les ligues dans l'étude (côté bleu, dragons, or à 15 min) →",
     ask: {
       intro: "Clique sur une question pour l'exécuter en direct dans Farsight :",
     },
@@ -216,6 +217,7 @@ const COPY = {
       soulWins: "Wins",
       soulWinrate: "Soul win %",
     },
+    studyLink: "Compare across all leagues in the study (blue side, dragons, gold at 15 min) →",
     ask: {
       intro: "Click any question to run it live in Farsight:",
     },
@@ -314,7 +316,7 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 sm:px-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: competitionHubJsonLd(locale, spec) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: competitionHubJsonLd(locale, spec, hub.releaseDay) }} />
       <SiteHeader locale={locale} page="competitions" trail={`${text.trailPrefix} / ${spec.slug}`} switchTo={competitionPaths(spec.slug)} />
       <main id="main" tabIndex={-1} className="flex-1 pt-8 pb-16 text-sm leading-relaxed outline-none sm:pt-14">
         <div className="max-w-[75ch]">
@@ -764,6 +766,12 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
                 </div>
               </>
             )}
+
+            <p className="text-xs">
+              <Link className={`tap ${TEXT_LINK}`} href={PATHS.study[locale]}>
+                {text.studyLink}
+              </Link>
+            </p>
           </section>
         )}
 

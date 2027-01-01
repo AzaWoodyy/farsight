@@ -27,6 +27,8 @@ const COPY = {
     open: "Ouvrir la fiche →",
     scopeNote: (n: number) => `La base Farsight couvre ${n} compétitions au total depuis 2011.`,
     scopeLink: "Voir le tableau complet de couverture",
+    studyJoin: "ou",
+    studyLink: "l'étude côté bleu, dragons et or à 15 min",
   },
   en: {
     dated: (day: string) => `Data as of ${day}.`,
@@ -44,6 +46,8 @@ const COPY = {
     open: "Open hub →",
     scopeNote: (n: number) => `Farsight's database covers ${n} competitions in total since 2011.`,
     scopeLink: "See the full coverage table",
+    studyJoin: "or",
+    studyLink: "the blue side, dragons and 15-minute gold study",
   },
 } as const;
 
@@ -61,7 +65,7 @@ export function CompetitionsIndexPage({ locale }: { locale: Locale }) {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 sm:px-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: competitionIndexJsonLd(locale) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: competitionIndexJsonLd(locale, index.releaseDay) }} />
       <SiteHeader locale={locale} page="competitions" trail={meta.trail} />
       <main id="main" tabIndex={-1} className="flex-1 pt-10 pb-16 text-sm leading-relaxed outline-none sm:pt-16">
         <div className="max-w-[75ch]">
@@ -133,6 +137,10 @@ export function CompetitionsIndexPage({ locale }: { locale: Locale }) {
           {text.scopeNote(LEAGUES.length)}{" "}
           <Link className={TEXT_LINK} href={coverageHref}>
             {text.scopeLink}
+          </Link>{" "}
+          {text.studyJoin}{" "}
+          <Link className={TEXT_LINK} href={PATHS.study[locale]}>
+            {text.studyLink}
           </Link>
           .
         </p>

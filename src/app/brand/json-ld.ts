@@ -1,3 +1,4 @@
+import { wikiUrl } from "@/lib/sources/wiki-url";
 import { COMPETITION_INDEX_META, competitionPath, type CompetitionSpec } from "../competitions/catalog";
 import { type Locale, type PageKey, PATHS, PUBLIC_LOCALES } from "../i18n/locales";
 import { SHELL } from "../i18n/shell";
@@ -110,6 +111,13 @@ function breadcrumbList(id: string, items: { name: string; url: string }[]) {
   };
 }
 
+type AboutNode =
+  | { "@id": string }
+  | typeof gameNode
+  | { "@type": "Thing"; name: string; alternateName: string; sameAs: string };
+
+type PageAbout = AboutNode | AboutNode[];
+
 const pageWithBreadcrumb = (
   locale: Locale,
   id: string,
@@ -117,6 +125,8 @@ const pageWithBreadcrumb = (
   name: string,
   description: string,
   trail: { name: string; url: string }[],
+  about: PageAbout,
+  dateModified?: string | null,
 ) => ({
   "@context": "https://schema.org",
   "@graph": [
@@ -128,8 +138,9 @@ const pageWithBreadcrumb = (
       description,
       inLanguage: locale,
       isPartOf: { "@id": WEBSITE_ID },
-      about: { "@id": appId(locale) },
+      about,
       breadcrumb: { "@id": `${url}#breadcrumb` },
+      dateModified: dateModified || undefined,
     },
     breadcrumbList(`${url}#breadcrumb`, trail),
   ],
@@ -192,40 +203,75 @@ const serialize = (graph: ReturnType<typeof homeJsonLd> | ReturnType<typeof page
 
 export const jsonLdScript = (locale: Locale) => serialize(homeJsonLd(locale));
 
-export const howJsonLdScript = (locale: Locale, title: string, description: string) => {
+export const howJsonLdScript = (locale: Locale, title: string, description: string, dateModified?: string | null) => {
   const howUrl = absoluteUrl(PATHS.how[locale]);
 
   return serialize(
-    pageWithBreadcrumb(locale, howPageId(locale), howUrl, title, description, [
-      { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
-      { name: title, url: howUrl },
-    ]),
+    pageWithBreadcrumb(
+      locale,
+      howPageId(locale),
+      howUrl,
+      title,
+      description,
+      [
+        { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
+        { name: title, url: howUrl },
+      ],
+      { "@id": appId(locale) },
+      dateModified,
+    ),
   );
 };
 
 export const pageJsonLdScript = (input: PageJsonLdInput) => serialize(pageJsonLd(input));
 
-export function competitionIndexJsonLd(locale: Locale): string {
+export function competitionIndexJsonLd(locale: Locale, dateModified?: string | null): string {
   const url = absoluteUrl(competitionPath(locale));
   const meta = COMPETITION_INDEX_META[locale];
 
   return serialize(
-    pageWithBreadcrumb(locale, `${url}#webpage`, url, meta.title, meta.description, [
-      { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
-      { name: SHELL[locale].footer.competitions, url },
-    ]),
+    pageWithBreadcrumb(
+      locale,
+      `${url}#webpage`,
+      url,
+      meta.title,
+      meta.description,
+      [
+        { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
+        { name: SHELL[locale].footer.competitions, url },
+      ],
+      gameNode,
+      dateModified,
+    ),
   );
 }
 
-export function competitionHubJsonLd(locale: Locale, spec: CompetitionSpec): string {
+export function competitionHubJsonLd(locale: Locale, spec: CompetitionSpec, dateModified?: string | null): string {
   const indexUrl = absoluteUrl(competitionPath(locale));
   const url = absoluteUrl(competitionPath(locale, spec.slug));
 
   return serialize(
-    pageWithBreadcrumb(locale, `${url}#webpage`, url, spec.metaTitle[locale], spec.metaDescription[locale], [
-      { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
-      { name: SHELL[locale].footer.competitions, url: indexUrl },
-      { name: spec.short, url },
-    ]),
+    pageWithBreadcrumb(
+      locale,
+      `${url}#webpage`,
+      url,
+      spec.metaTitle[locale],
+      spec.metaDescription[locale],
+      [
+        { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
+        { name: SHELL[locale].footer.competitions, url: indexUrl },
+        { name: spec.short, url },
+      ],
+      [
+        {
+          "@type": "Thing",
+          name: spec.name[locale],
+          alternateName: spec.short,
+          sameAs: wikiUrl(spec.wikiPage),
+        },
+        gameNode,
+      ],
+      dateModified,
+    ),
   );
 }
