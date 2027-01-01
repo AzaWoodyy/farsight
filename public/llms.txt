@@ -12,6 +12,10 @@ A question can be placed in the URL: `https://askfarsight.com/?q=<question>` (Fr
 - [Farsight (English)](https://askfarsight.com/en): ask a question in English
 - [How Farsight works](https://askfarsight.com/en/how-it-works): the four steps behind an answer, the data, daily updates and limits
 - [Comment Farsight fonctionne](https://askfarsight.com/comment-ca-marche): the same page in French
+- [Compare LoL esports stat tools](https://askfarsight.com/en/compare): Farsight vs Leaguepedia, gol.gg, Oracle's Elixir and DPM.lol
+- [Comparatif des outils de stats LoL](https://askfarsight.com/comparatif): the same comparison in French
+- [Blue side, dragons and gold at 15 minutes: win rates in pro LoL](https://askfarsight.com/en/study): blue vs red side win rates, dragon souls, Elder Dragon, gold leads at 15 min and first objectives
+- [Côté bleu, dragons et or à 15 minutes : les taux de victoire en LoL pro](https://askfarsight.com/etude): the same study in French
 
 ## Coverage (since 2011, updated daily)
 
@@ -27,7 +31,7 @@ A question can be placed in the URL: `https://askfarsight.com/?q=<question>` (Fr
 
 ## Data
 
-- Updated daily at 05:23 UTC from [Leaguepedia](https://lol.fandom.com) (match results, drafts, scoreboards and standings, CC BY-SA 3.0) and Riot match files hosted on Leaguepedia (in-game stats and timelines)
+- Updated daily at 05:23 UTC from [Leaguepedia](https://lol.fandom.com) (match results, drafts, scoreboards and standings, CC BY-SA 3.0) and Riot game files hosted on Leaguepedia (in-game stats and timelines)
 - Riot Data Dragon: champion, item and rune names and icons
 - In-game statistics are missing for the LPL; Farsight reports that gap instead of guessing
 

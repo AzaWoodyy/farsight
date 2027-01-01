@@ -20,6 +20,8 @@ const fr = {
     riot: "Farsight n'est ni approuvé ni sponsorisé par Riot Games.",
     competitions: "Compétitions",
     how: "Comment Farsight fonctionne",
+    compare: "Comparatif",
+    study: "Étude des données",
     legal: "Mentions légales et confidentialité",
   },
   share: {
@@ -91,6 +93,8 @@ const en: Shell = {
     riot: "Farsight isn't endorsed or sponsored by Riot Games.",
     competitions: "Competitions",
     how: "How Farsight works",
+    compare: "Compare tools",
+    study: "Data study",
     legal: "Legal notice and privacy",
   },
   share: {

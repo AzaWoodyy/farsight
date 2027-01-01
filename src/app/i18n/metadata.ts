@@ -37,6 +37,7 @@ export function routeMetadata(
   paths: Record<Locale, string>,
   text?: { title: string; description: string },
   parent?: ParentImages,
+  type: "website" | "article" = "website",
 ): Metadata {
   const path = paths[locale];
   const alternates = { canonical: path, languages: languagesFor(paths, locale, (p) => p) };
@@ -47,7 +48,7 @@ export function routeMetadata(
   const twitterImages = parent?.twitter?.images;
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {
-    type: "website",
+    type,
     locale: OG_LOCALE[locale],
     siteName: SITE.name,
     ...text,
@@ -68,8 +69,9 @@ export function pageMetadata(
   page: PageKey,
   text?: { title: string; description: string },
   parent?: ParentImages,
+  type: "website" | "article" = "website",
 ): Metadata {
-  return routeMetadata(locale, PATHS[page], text, parent);
+  return routeMetadata(locale, PATHS[page], text, parent, type);
 }
 
 export function sitemapEntries(lastModified: Partial<Record<PageKey, string>> = {}): MetadataRoute.Sitemap {

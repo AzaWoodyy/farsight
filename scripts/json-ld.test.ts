@@ -1,20 +1,31 @@
 import { expect, test } from "bun:test";
-import { howJsonLdScript, jsonLdScript } from "../src/app/brand/json-ld";
-import { LOCALES } from "../src/app/i18n/locales";
+import { howJsonLdScript, jsonLdScript, pageJsonLdScript } from "../src/app/brand/json-ld";
+import { absoluteUrl } from "../src/app/brand/site";
+import { COMPARE } from "../src/app/compare/content";
+import { LOCALES, PATHS } from "../src/app/i18n/locales";
 import { SHELL } from "../src/app/i18n/shell";
+import { STUDY } from "../src/app/study/content";
 
 type GraphNode = {
   "@type": string;
   "@id"?: string;
+  url?: string;
+  name?: string;
+  headline?: string;
+  description?: string;
+  dateModified?: string;
   inLanguage?: string | string[];
   alternateName?: string[];
   author?: { "@id"?: string };
+  publisher?: { "@id"?: string };
   sameAs?: string[];
   disambiguatingDescription?: string;
   featureList?: string[];
   softwareHelp?: { "@type": string; "@id": string; url: string; name: string };
+  mainEntityOfPage?: { "@id": string };
   isPartOf?: { "@id": string };
-  about?: { "@id"?: string; "@type"?: string };
+  isBasedOn?: { "@type": string; name: string; license: string };
+  about?: { "@id"?: string; "@type"?: string; name?: string };
   breadcrumb?: { "@id": string };
   itemListElement?: { "@type": string; position: number; name: string; item: string }[];
 };
@@ -32,6 +43,13 @@ test("home descriptions keep LoL and stay single-sentence under 150 characters",
     expect(description).toContain("EMEA Masters");
     expect(description).toContain("2011");
     expect(description.length).toBeLessThan(150);
+  }
+});
+
+test("compare and study descriptions stay under 150 characters", () => {
+  for (const locale of LOCALES) {
+    expect(COMPARE[locale].description.length).toBeLessThan(150);
+    expect(STUDY[locale].description.length).toBeLessThan(150);
   }
 });
 
@@ -80,5 +98,81 @@ test("how-it-works JSON-LD links WebPage and BreadcrumbList to the locale app an
     expect(breadcrumb?.["@id"]).toBeTruthy();
     expect(page?.breadcrumb?.["@id"]).toBe(breadcrumb?.["@id"]);
     expect(breadcrumb?.itemListElement?.map((i) => i.position)).toEqual([1, 2]);
+  }
+});
+
+test("compare and study JSON-LD link nodes, omit unset dateModified and escape < across locales", () => {
+  for (const locale of LOCALES) {
+    const homeUrl = absoluteUrl(PATHS.home[locale]);
+    const compareUrl = absoluteUrl(PATHS.compare[locale]);
+
+    const compareRaw = pageJsonLdScript({
+      locale,
+      page: "compare",
+      title: "Farsight vs <script>",
+      description: "Compare tools",
+      dateModified: "2027-01-01",
+    });
+
+    const compareDoc = parse(compareRaw);
+    const comparePage = compareDoc["@graph"].find((n) => n["@type"] === "WebPage");
+    const compareBreadcrumb = compareDoc["@graph"].find((n) => n["@type"] === "BreadcrumbList");
+
+    expect(compareRaw).not.toContain("<");
+    expect(compareRaw).toContain("\\u003cscript>");
+    expect(compareRaw).not.toContain("FAQPage");
+    expect(compareRaw).not.toContain("SearchAction");
+    expect(compareDoc["@graph"].map((n) => n["@type"])).toEqual(["WebPage", "BreadcrumbList"]);
+    expect(comparePage?.["@id"]).toBe(`${compareUrl}#webpage`);
+    expect(comparePage?.url).toBe(compareUrl);
+    expect(comparePage?.inLanguage).toBe(locale);
+    expect(comparePage?.isPartOf).toEqual({ "@id": "https://askfarsight.com/#website" });
+    expect(comparePage?.breadcrumb).toEqual({ "@id": `${compareUrl}#breadcrumb` });
+    expect(comparePage?.dateModified).toBe("2027-01-01");
+    expect(compareBreadcrumb?.["@id"]).toBe(`${compareUrl}#breadcrumb`);
+    expect(compareBreadcrumb?.itemListElement?.map((i) => [i.position, i.item])).toEqual([
+      [1, homeUrl],
+      [2, compareUrl],
+    ]);
+
+    const studyUrl = absoluteUrl(PATHS.study[locale]);
+
+    const studyRaw = pageJsonLdScript({
+      locale,
+      page: "study",
+      title: "Study <title>",
+      description: "Win rates",
+      article: true,
+    });
+
+    const studyDoc = parse(studyRaw);
+    const person = studyDoc["@graph"].find((n) => n["@type"] === "Person");
+    const studyPage = studyDoc["@graph"].find((n) => n["@type"] === "WebPage");
+    const studyBreadcrumb = studyDoc["@graph"].find((n) => n["@type"] === "BreadcrumbList");
+    const article = studyDoc["@graph"].find((n) => n["@type"] === "Article");
+
+    expect(studyRaw).not.toContain("<");
+    expect(studyRaw).toContain("\\u003ctitle>");
+    expect(studyRaw).not.toContain("FAQPage");
+    expect(studyRaw).not.toContain("SearchAction");
+    expect(studyDoc["@graph"].map((n) => n["@type"])).toEqual(["Person", "WebPage", "BreadcrumbList", "Article"]);
+    expect(person?.["@id"]).toBe("https://enzoneault.dev/#person");
+    expect(studyPage?.["@id"]).toBe(`${studyUrl}#webpage`);
+    expect(studyPage?.dateModified).toBeUndefined();
+    expect(studyRaw).not.toContain("dateModified");
+    expect(studyBreadcrumb?.itemListElement?.map((i) => [i.position, i.item])).toEqual([
+      [1, homeUrl],
+      [2, studyUrl],
+    ]);
+    expect(article?.["@id"]).toBe(`${studyUrl}#article`);
+    expect(article?.headline).toBe("Study <title>");
+    expect(article?.url).toBe(studyUrl);
+    expect(article?.inLanguage).toBe(locale);
+    expect(article?.mainEntityOfPage).toEqual({ "@id": `${studyUrl}#webpage` });
+    expect(article?.isPartOf).toEqual({ "@id": "https://askfarsight.com/#website" });
+    expect(article?.author).toEqual({ "@id": "https://enzoneault.dev/#person" });
+    expect(article?.publisher).toEqual({ "@id": "https://enzoneault.dev/#person" });
+    expect(article?.about?.name).toBe("League of Legends");
+    expect(article?.isBasedOn?.name).toBe("Leaguepedia");
   }
 });

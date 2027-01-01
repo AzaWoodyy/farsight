@@ -1,5 +1,5 @@
 import { COMPETITION_INDEX_META, competitionPath, type CompetitionSpec } from "../competitions/catalog";
-import { type Locale, PATHS, PUBLIC_LOCALES } from "../i18n/locales";
+import { type Locale, type PageKey, PATHS, PUBLIC_LOCALES } from "../i18n/locales";
 import { SHELL } from "../i18n/shell";
 import { absoluteUrl, SITE } from "./site";
 
@@ -17,6 +17,17 @@ const authorNode = {
 };
 
 const authorRef = { "@id": PERSON_ID };
+
+const gameNode = { "@type": "VideoGame", name: "League of Legends", alternateName: "LoL" };
+
+const leaguepediaDataset = (locale: Locale) => ({
+  "@type": "Dataset",
+  name: "Leaguepedia",
+  description: SHELL[locale].dataset,
+  url: "https://lol.fandom.com",
+  creator: { "@type": "Organization", name: "Leaguepedia", url: "https://lol.fandom.com" },
+  license: "https://creativecommons.org/licenses/by-sa/3.0/",
+});
 
 const APP_DETAILS: Record<Locale, { disambiguatingDescription: string; featureList: string[] }> = {
   fr: {
@@ -79,16 +90,9 @@ const homeJsonLd = (locale: Locale) => ({
         url: absoluteUrl(PATHS.how[locale]),
         name: SHELL[locale].footer.how,
       },
-      about: { "@type": "VideoGame", name: "League of Legends", alternateName: "LoL" },
+      about: gameNode,
       author: authorRef,
-      isBasedOn: {
-        "@type": "Dataset",
-        name: "Leaguepedia",
-        description: SHELL[locale].dataset,
-        url: "https://lol.fandom.com",
-        creator: { "@type": "Organization", name: "Leaguepedia", url: "https://lol.fandom.com" },
-        license: "https://creativecommons.org/licenses/by-sa/3.0/",
-      },
+      isBasedOn: leaguepediaDataset(locale),
     },
   ],
 });
@@ -131,7 +135,59 @@ const pageWithBreadcrumb = (
   ],
 });
 
-const serialize = (graph: ReturnType<typeof homeJsonLd> | ReturnType<typeof pageWithBreadcrumb>) =>
+export type PageJsonLdInput = {
+  locale: Locale;
+  page: PageKey;
+  title: string;
+  description: string;
+  dateModified?: string;
+  article?: boolean;
+};
+
+const pageJsonLd = ({ locale, page, title, description, dateModified, article = false }: PageJsonLdInput) => {
+  const url = absoluteUrl(PATHS[page][locale]);
+  const homeUrl = absoluteUrl(PATHS.home[locale]);
+
+  const webPage = {
+    "@type": "WebPage",
+    "@id": `${url}#webpage`,
+    url,
+    name: title,
+    description,
+    inLanguage: locale,
+    isPartOf: { "@id": WEBSITE_ID },
+    breadcrumb: { "@id": `${url}#breadcrumb` },
+    dateModified,
+  };
+
+  const breadcrumb = breadcrumbList(`${url}#breadcrumb`, [
+    { name: SITE.name, url: homeUrl },
+    { name: title, url },
+  ]);
+
+  const articleNode = {
+    "@type": "Article",
+    "@id": `${url}#article`,
+    headline: title,
+    description,
+    url,
+    inLanguage: locale,
+    mainEntityOfPage: { "@id": `${url}#webpage` },
+    isPartOf: { "@id": WEBSITE_ID },
+    author: authorRef,
+    publisher: authorRef,
+    about: gameNode,
+    isBasedOn: leaguepediaDataset(locale),
+    dateModified,
+  };
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": article ? [authorNode, webPage, breadcrumb, articleNode] : [webPage, breadcrumb],
+  };
+};
+
+const serialize = (graph: ReturnType<typeof homeJsonLd> | ReturnType<typeof pageWithBreadcrumb> | ReturnType<typeof pageJsonLd>) =>
   JSON.stringify(graph).replace(/</g, "\\u003c");
 
 export const jsonLdScript = (locale: Locale) => serialize(homeJsonLd(locale));
@@ -146,6 +202,8 @@ export const howJsonLdScript = (locale: Locale, title: string, description: stri
     ]),
   );
 };
+
+export const pageJsonLdScript = (input: PageJsonLdInput) => serialize(pageJsonLd(input));
 
 export function competitionIndexJsonLd(locale: Locale): string {
   const url = absoluteUrl(competitionPath(locale));

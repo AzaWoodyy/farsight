@@ -14,3 +14,5 @@ next-env.d.ts
 /plans/
 # Local link of the neon CLI (neon init).
 /.neon/
+# Generated at build time by study:build.
+/src/app/study/study-data.generated.json

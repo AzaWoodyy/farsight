@@ -13,8 +13,12 @@ const ANSWER_LINKS = [
 
 const CONTENT_PAGES = [
   { home: "/", path: "/comment-ca-marche" },
+  { home: "/", path: "/comparatif" },
+  { home: "/", path: "/etude" },
   { home: "/", path: "/mentions-legales" },
   { home: "/en", path: "/en/how-it-works" },
+  { home: "/en", path: "/en/compare" },
+  { home: "/en", path: "/en/study" },
   { home: "/en", path: "/en/legal-notice" },
 ];
 
