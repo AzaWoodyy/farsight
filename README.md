@@ -37,7 +37,7 @@ Les variables facultatives et leur rôle sont dans [.env.example](.env.example).
 
 - [Leaguepedia](https://lol.fandom.com/wiki/League_of_Legends_Esports_Wiki) fournit tournois, scoreboards, joueurs, alias, classements et liens vers les JSON Riot, sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Les réponses citent les pages concernées. La base et les fixtures dérivées de Leaguepedia conservent cette attribution et cette licence.
 - [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) fournit les noms et icônes des champions, objets et runes. League of Legends et ses éléments appartiennent à Riot Games ; ce projet indépendant n’est pas affilié à Riot Games.
-- Le périmètre exact est défini dans [leagues.ts](src/lib/domain/leagues.ts) : Worlds, MSI, First Stand et Esports World Cup, ligues majeures coréennes (et la KeSPA Cup), chinoise, européenne et nord-américaines, ligues japonaise, pacifique, vietnamienne et brésilienne avec leurs successeurs (LCP, LTA South), plusieurs ligues de développement, France, et Espagne avec la LES (SuperLiga de 2021 à 2025, SuperLiga Orange avant) et la deuxième division de la SuperLiga. Les périodes datées qui traversent un renommage incluent les noms historiques et affichent une note.
+- Le périmètre exact est défini dans [leagues.ts](src/lib/domain/leagues.ts) : Worlds, MSI, First Stand et Esports World Cup (EWC), ligues majeures LCK (avec OGN Champions et la KeSPA Cup), LPL, LEC (et EU LCS) et LCS (et NA LCS), ligues LJL, PCS, VCS, LCP, LTA (North et South) et CBLOL, ligues de développement et régionales dont LCK CL, EMEA Masters (et EU Masters), LFL, LFL Div 2, et l’Espagne avec la LES (SuperLiga de 2021 à 2025, SuperLiga Orange avant) et la deuxième division de la SuperLiga. Les périodes datées qui traversent un renommage incluent les noms historiques et affichent une note.
 
 Le workflow quotidien « Postgres update » collecte les nouvelles données et les charge dans Neon (`db:load`) ; l’application les lit dans les cinq minutes, sans déploiement. Pour reconstruire localement depuis les sources :
 
@@ -67,11 +67,11 @@ La couverture dépend de Leaguepedia et n’est pas exhaustive ni en temps réel
 
 Les questions peuvent être envoyées à OpenRouter et au fournisseur du modèle, et, si activé, à Langfuse. Le traçage masque certaines données personnelles courantes ; il ne faut pas saisir de renseignements sensibles. Aucun identifiant de visiteur ni IP n’est envoyé dans une trace. Les avis portent une signature expirante ; les compteurs de débit dans le code sont par instance et complètent les règles du pare-feu Vercel.
 
-Les contrôles de taille gardent la base sous 190 Mo et chaque fonction qui l'embarque sous 250 Mo non compressés. Les quotas Hobby et le plafond de clé peuvent rendre le modèle temporairement indisponible. Les synthèses chiffrées sont conservatrices : une reformulation qui ne préserve pas le texte des faits est remplacée par la phrase déterministe.
+Les contrôles de taille (`bun run size`) gardent chaque fonction serveur sous 250 Mo non compressés et vérifient qu’aucun fichier SQLite n’y est embarqué. Les quotas Hobby et le plafond de clé peuvent rendre le modèle temporairement indisponible. Les synthèses chiffrées sont conservatrices : une reformulation qui ne préserve pas le texte des faits est remplacée par la phrase déterministe.
 
 ## Licence
 
-Le code est sous licence [MIT](LICENSE). La police Geist Mono des images de partage (`src/app/brand/fonts`) est sous [SIL Open Font License 1.1](src/app/brand/fonts/OFL.txt). La base, les releases de données et les fixtures dérivées de Leaguepedia restent sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), avec attribution à Leaguepedia. Les noms et icônes de League of Legends appartiennent à Riot Games et ne sont pas couverts par ces licences.
+Le code est sous licence [MIT](LICENSE). La police Geist Mono des images de partage (`src/app/brand/fonts`) est sous [SIL Open Font License 1.1](src/app/brand/fonts/OFL.txt). La base et les fixtures dérivées de Leaguepedia restent sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), avec attribution à Leaguepedia. Les noms et icônes de League of Legends appartiennent à Riot Games et ne sont pas couverts par ces licences.
 
 ## Audits
 
