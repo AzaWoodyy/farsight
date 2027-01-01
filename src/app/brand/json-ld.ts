@@ -1,3 +1,4 @@
+import { COMPETITION_INDEX_META, competitionPath, type CompetitionSpec } from "../competitions/catalog";
 import { type Locale, type PageKey, PATHS, PUBLIC_LOCALES } from "../i18n/locales";
 import { SHELL } from "../i18n/shell";
 import { absoluteUrl, SITE } from "./site";
@@ -96,35 +97,43 @@ const homeJsonLd = (locale: Locale) => ({
   ],
 });
 
-const howJsonLd = (locale: Locale, title: string, description: string) => {
-  const howUrl = absoluteUrl(PATHS.how[locale]);
-  const homeUrl = absoluteUrl(PATHS.home[locale]);
-
+function breadcrumbList(id: string, items: { name: string; url: string }[]) {
   return {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebPage",
-        "@id": howPageId(locale),
-        url: howUrl,
-        name: title,
-        description,
-        inLanguage: locale,
-        isPartOf: { "@id": WEBSITE_ID },
-        about: { "@id": appId(locale) },
-        breadcrumb: { "@id": `${howUrl}#breadcrumb` },
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": `${howUrl}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: SITE.name, item: homeUrl },
-          { "@type": "ListItem", position: 2, name: title, item: howUrl },
-        ],
-      },
-    ],
+    "@type": "BreadcrumbList",
+    "@id": id,
+    itemListElement: items.map((entry, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: entry.name,
+      item: entry.url,
+    })),
   };
-};
+}
+
+const pageWithBreadcrumb = (
+  locale: Locale,
+  id: string,
+  url: string,
+  name: string,
+  description: string,
+  trail: { name: string; url: string }[],
+) => ({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": id,
+      url,
+      name,
+      description,
+      inLanguage: locale,
+      isPartOf: { "@id": WEBSITE_ID },
+      about: { "@id": appId(locale) },
+      breadcrumb: { "@id": `${url}#breadcrumb` },
+    },
+    breadcrumbList(`${url}#breadcrumb`, trail),
+  ],
+});
 
 export type PageJsonLdInput = {
   locale: Locale;
@@ -151,14 +160,10 @@ const pageJsonLd = ({ locale, page, title, description, dateModified, article = 
     dateModified,
   };
 
-  const breadcrumb = {
-    "@type": "BreadcrumbList",
-    "@id": `${url}#breadcrumb`,
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: SITE.name, item: homeUrl },
-      { "@type": "ListItem", position: 2, name: title, item: url },
-    ],
-  };
+  const breadcrumb = breadcrumbList(`${url}#breadcrumb`, [
+    { name: SITE.name, url: homeUrl },
+    { name: title, url },
+  ]);
 
   const articleNode = {
     "@type": "Article",
@@ -182,12 +187,45 @@ const pageJsonLd = ({ locale, page, title, description, dateModified, article = 
   };
 };
 
-const serialize = (graph: ReturnType<typeof homeJsonLd> | ReturnType<typeof howJsonLd> | ReturnType<typeof pageJsonLd>) =>
+const serialize = (graph: ReturnType<typeof homeJsonLd> | ReturnType<typeof pageWithBreadcrumb> | ReturnType<typeof pageJsonLd>) =>
   JSON.stringify(graph).replace(/</g, "\\u003c");
 
 export const jsonLdScript = (locale: Locale) => serialize(homeJsonLd(locale));
 
-export const howJsonLdScript = (locale: Locale, title: string, description: string) =>
-  serialize(howJsonLd(locale, title, description));
+export const howJsonLdScript = (locale: Locale, title: string, description: string) => {
+  const howUrl = absoluteUrl(PATHS.how[locale]);
+
+  return serialize(
+    pageWithBreadcrumb(locale, howPageId(locale), howUrl, title, description, [
+      { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
+      { name: title, url: howUrl },
+    ]),
+  );
+};
 
 export const pageJsonLdScript = (input: PageJsonLdInput) => serialize(pageJsonLd(input));
+
+export function competitionIndexJsonLd(locale: Locale): string {
+  const url = absoluteUrl(competitionPath(locale));
+  const meta = COMPETITION_INDEX_META[locale];
+
+  return serialize(
+    pageWithBreadcrumb(locale, `${url}#webpage`, url, meta.title, meta.description, [
+      { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
+      { name: SHELL[locale].footer.competitions, url },
+    ]),
+  );
+}
+
+export function competitionHubJsonLd(locale: Locale, spec: CompetitionSpec): string {
+  const indexUrl = absoluteUrl(competitionPath(locale));
+  const url = absoluteUrl(competitionPath(locale, spec.slug));
+
+  return serialize(
+    pageWithBreadcrumb(locale, `${url}#webpage`, url, spec.metaTitle[locale], spec.metaDescription[locale], [
+      { name: SITE.name, url: absoluteUrl(PATHS.home[locale]) },
+      { name: SHELL[locale].footer.competitions, url: indexUrl },
+      { name: spec.short, url },
+    ]),
+  );
+}

@@ -1,14 +1,20 @@
-import type { Metadata, MetadataRoute, ResolvedMetadata } from "next";
+import type { Metadata, MetadataRoute } from "next";
 import { absoluteUrl, SITE } from "../brand/site";
+import { COMPETITION_SLUGS, competitionPaths } from "../competitions/catalog";
 import { isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
 import { SHELL } from "./shell";
 
 const X_DEFAULT_LOCALE: Locale = "en";
 
-function languages(page: PageKey, locale: Locale, url: (path: string) => string): Record<string, string> | undefined {
+type ParentImages = {
+  openGraph?: { images?: NonNullable<Metadata["openGraph"]>["images"] } | null;
+  twitter?: { images?: NonNullable<Metadata["twitter"]>["images"] } | null;
+};
+
+function languagesFor(paths: Record<Locale, string>, locale: Locale, url: (path: string) => string): Record<string, string> | undefined {
   if (PUBLIC_LOCALES.length < 2 || !isPublic(locale)) return undefined;
 
-  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(PATHS[page][l])]), ["x-default", url(PATHS[page][X_DEFAULT_LOCALE])]]);
+  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(paths[l])]), ["x-default", url(paths[X_DEFAULT_LOCALE])]]);
 }
 
 export function rootMetadata(locale: Locale): Metadata {
@@ -26,21 +32,20 @@ export function rootMetadata(locale: Locale): Metadata {
   };
 }
 
-type ParentMetadata = { openGraph?: { images?: NonNullable<ResolvedMetadata["openGraph"]>["images"] } | null };
-
-export function pageMetadata(
+export function routeMetadata(
   locale: Locale,
-  page: PageKey,
+  paths: Record<Locale, string>,
   text?: { title: string; description: string },
-  parent?: ParentMetadata,
+  parent?: ParentImages,
   type: "website" | "article" = "website",
 ): Metadata {
-  const path = PATHS[page][locale];
-  const alternates = { canonical: path, languages: languages(page, locale, (p) => p) };
+  const path = paths[locale];
+  const alternates = { canonical: path, languages: languagesFor(paths, locale, (p) => p) };
 
   if (!text) return { alternates };
 
-  const images = parent?.openGraph?.images;
+  const ogImages = parent?.openGraph?.images;
+  const twitterImages = parent?.twitter?.images;
 
   const openGraph: NonNullable<Metadata["openGraph"]> = {
     type,
@@ -50,22 +55,47 @@ export function pageMetadata(
     url: path,
   };
 
-  if (images?.length) openGraph.images = images;
+  if (Array.isArray(ogImages) ? ogImages.length > 0 : ogImages != null) openGraph.images = ogImages;
 
-  return {
-    ...text,
-    alternates,
-    openGraph,
-    twitter: { card: "summary_large_image", ...text },
-  };
+  const twitter: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", ...text };
+
+  if (Array.isArray(twitterImages) ? twitterImages.length > 0 : twitterImages != null) twitter.images = twitterImages;
+
+  return { ...text, alternates, openGraph, twitter };
+}
+
+export function pageMetadata(
+  locale: Locale,
+  page: PageKey,
+  text?: { title: string; description: string },
+  parent?: ParentImages,
+  type: "website" | "article" = "website",
+): Metadata {
+  return routeMetadata(locale, PATHS[page], text, parent, type);
 }
 
 export function sitemapEntries(lastModified: Partial<Record<PageKey, string>> = {}): MetadataRoute.Sitemap {
-  return PAGES.flatMap((page) =>
+  const fixed = PAGES.flatMap((page) =>
     PUBLIC_LOCALES.map((locale) => {
-      const alternates = languages(page, locale, absoluteUrl);
+      const alternates = languagesFor(PATHS[page], locale, absoluteUrl);
 
       return { url: absoluteUrl(PATHS[page][locale]), lastModified: lastModified[page], alternates: alternates && { languages: alternates } };
     }),
   );
+
+  const hubs = COMPETITION_SLUGS.flatMap((slug) => {
+    const paths = competitionPaths(slug);
+
+    return PUBLIC_LOCALES.map((locale) => {
+      const alternates = languagesFor(paths, locale, absoluteUrl);
+
+      return {
+        url: absoluteUrl(paths[locale]),
+        lastModified: lastModified.competitions,
+        alternates: alternates && { languages: alternates },
+      };
+    });
+  });
+
+  return [...fixed, ...hubs];
 }
