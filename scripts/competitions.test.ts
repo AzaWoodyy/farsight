@@ -14,7 +14,7 @@ import { fallbackHub, fallbackIndex, parseCompetitionHub, parseCompetitionIndex 
 import { routeMetadata, routeMetadataWithImages } from "../src/app/i18n/metadata";
 import { LEAGUES } from "../src/lib/domain/leagues";
 import { LOCALES } from "../src/lib/locale";
-import { dedupeSources, franchiseTitleLeader, soleTitleLeader } from "./competitions/build";
+import { countFranchiseTitles, dedupeSources, soleTitleLeader, standingsSummary } from "./competitions/build";
 import { expandPagePaths } from "./pages-without-db";
 
 test("curated competition catalog stays bounded, unique, and mapped to real leagues", () => {
@@ -184,42 +184,50 @@ test("dedupeSources keeps references, all displayed standings, meta, and records
   expect(urls.indexOf("https://lol.fandom.com/wiki/Event_2026")).toBeLessThan(urls.indexOf("https://lol.fandom.com/wiki/Old_Dragon_2014"));
 });
 
-test("soleTitleLeader and franchiseTitleLeader merge renamed franchises and omit genuine ties", () => {
+test("countFranchiseTitles, soleTitleLeader, and standingsSummary stay consistent across index and hub", () => {
   expect(soleTitleLeader([])).toBeNull();
   expect(soleTitleLeader([{ team: "Fnatic", titles: 3 }, { team: "G2 Esports", titles: 3 }])).toBeNull();
-  expect(soleTitleLeader([{ team: "G2 Esports", titles: 20 }, { team: "Fnatic", titles: 7 }])).toEqual({ team: "G2 Esports", titles: 20 });
 
   const franchises = [{ team: "T1", members: ["T1", "SK Telecom T1"] }];
 
-  expect(
-    franchiseTitleLeader(
-      [
-        ...Array.from({ length: 6 }, () => ({ winner: "SK Telecom T1" })),
-        ...Array.from({ length: 2 }, () => ({ winner: "T1" })),
-        ...Array.from({ length: 7 }, () => ({ winner: "Gen.G" })),
-      ],
-      franchises,
-    ),
-  ).toEqual({ team: "T1", titles: 8 });
+  const lckEditions = [
+    ...Array.from({ length: 6 }, (_, i) => ({ year: 2013 + i, winner: "SK Telecom T1" })),
+    ...Array.from({ length: 2 }, (_, i) => ({ year: 2020 + i, winner: "T1" })),
+    ...Array.from({ length: 7 }, (_, i) => ({ year: 2022 + i, winner: "Gen.G" })),
+  ];
 
-  expect(
-    franchiseTitleLeader(
-      [
-        ...Array.from({ length: 3 }, () => ({ winner: "SK Telecom T1" })),
-        ...Array.from({ length: 3 }, () => ({ winner: "T1" })),
-        { winner: "Gen.G" },
-      ],
-      franchises,
-    ),
-  ).toEqual({ team: "T1", titles: 6 });
+  const lckLeaders = countFranchiseTitles(lckEditions, franchises, { T1: "t1.png", "Gen.G": "geng.png" }, {});
+  const lckSole = soleTitleLeader(lckLeaders);
 
-  expect(
-    franchiseTitleLeader(
-      [
-        { winner: "Karmine Corp Blue" },
-        { winner: "Misfits Premier" },
-      ],
-      franchises,
-    ),
-  ).toBeNull();
+  expect(lckLeaders[0]).toEqual({ team: "T1", titles: 8, icon: "t1.png", tone: null });
+  expect(lckSole?.team).toBe(lckLeaders[0]?.team);
+  expect(lckSole?.titles).toBe(8);
+
+  const summary = standingsSummary("LCK", lckEditions, lckLeaders, "Gen.G");
+
+  expect(summary.fr).toContain("T1 (8), Gen.G (7)");
+  expect(summary.en).toContain("T1 (8), Gen.G (7)");
+
+  const worldsLeaders = countFranchiseTitles(
+    [
+      ...Array.from({ length: 3 }, () => ({ winner: "SK Telecom T1" })),
+      ...Array.from({ length: 3 }, () => ({ winner: "T1" })),
+      { winner: "Gen.G" },
+    ],
+    franchises,
+    { "SK Telecom T1": "skt.png" },
+    {},
+  );
+
+  expect(worldsLeaders[0]).toEqual({ team: "T1", titles: 6, icon: "skt.png", tone: null });
+  expect(soleTitleLeader(worldsLeaders)?.team).toBe(worldsLeaders[0]?.team);
+
+  const tiedLeaders = countFranchiseTitles(
+    [{ winner: "Karmine Corp Blue" }, { winner: "Misfits Premier" }],
+    franchises,
+    {},
+    {},
+  );
+
+  expect(soleTitleLeader(tiedLeaders)).toBeNull();
 });

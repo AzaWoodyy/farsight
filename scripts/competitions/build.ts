@@ -127,22 +127,18 @@ export function dedupeSources(
   return out.slice(0, SOURCES_LIMIT);
 }
 
-export function soleTitleLeader(leaders: { team: string; titles: number }[]): { team: string; titles: number } | null {
-  const first = leaders[0];
-
-  if (!first || leaders[1]?.titles === first.titles) return null;
-
-  return first;
-}
-
-export function franchiseTitleLeader(
+export function countFranchiseTitles(
   editions: { winner: string }[],
   franchises: { team: string; members: string[] }[],
-): { team: string; titles: number } | null {
+  icons: Record<string, string>,
+  tones: Record<string, "dark" | "light">,
+) {
   const canonical = new Map<string, string>();
+  const membersByCanonical = new Map<string, string[]>();
 
   for (const f of franchises) {
     const target = displayTeam(f.team);
+    membersByCanonical.set(target, f.members);
 
     for (const member of f.members) {
       canonical.set(member, target);
@@ -158,30 +154,59 @@ export function franchiseTitleLeader(
     counts.set(team, (counts.get(team) ?? 0) + 1);
   }
 
-  const ranked = [...counts]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([team, titles]) => ({ team, titles }));
+  const resolveMedia = (team: string) => {
+    if (icons[team]) return { icon: icons[team], tone: tones[team] ?? null };
 
-  return soleTitleLeader(ranked);
-}
+    for (const member of membersByCanonical.get(team) ?? []) {
+      const shown = displayTeam(member);
 
-function countTitles(editions: { winner: string }[], icons: Record<string, string>, tones: Record<string, "dark" | "light">) {
-  const counts = new Map<string, number>();
+      if (icons[shown]) return { icon: icons[shown], tone: tones[shown] ?? null };
 
-  for (const e of editions) {
-    if (!e.winner || e.winner === "—") continue;
-    counts.set(e.winner, (counts.get(e.winner) ?? 0) + 1);
-  }
+      if (icons[member]) return { icon: icons[member], tone: tones[member] ?? null };
+    }
+
+    return { icon: null, tone: null };
+  };
 
   return [...counts]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 5)
-    .map(([team, titles]) => ({
-      team,
-      titles,
-      icon: icons[team] ?? null,
-      tone: tones[team] ?? null,
-    }));
+    .map(([team, titles]) => {
+      const media = resolveMedia(team);
+
+      return { team, titles, icon: media.icon, tone: media.tone };
+    });
+}
+
+export function soleTitleLeader(leaders: { team: string; titles: number }[]): { team: string; titles: number } | null {
+  const first = leaders[0];
+
+  if (!first || leaders[1]?.titles === first.titles) return null;
+
+  return first;
+}
+
+export function standingsSummary(
+  short: string,
+  editions: { year: number; winner: string }[],
+  leaders: { team: string; titles: number }[],
+  latestWinner: string | null,
+): Record<Locale, string> {
+  const years = editions.flatMap((e) => (e.year > 0 ? [e.year] : []));
+  const span = years.length ? `${Math.min(...years)}–${Math.max(...years)}` : "";
+  const count = editions.length;
+  const top = leaders.slice(0, 3).map((l) => `${l.team} (${l.titles})`).join(", ");
+  const frHead = `Palmarès ${frenchOf(short)} : ${count} tournoi${count > 1 ? "s" : ""}${span ? ` (${span})` : ""}.`;
+  const enHead = `Winners of ${short}: ${count} tournament${count === 1 ? "" : "s"}${span ? ` (${span})` : ""}.`;
+
+  if (!top) {
+    return { fr: `${frHead} Aucun vainqueur publié.`, en: `${enHead} No winner published.` };
+  }
+
+  return {
+    fr: `${frHead} Plus titrés : ${top}.${latestWinner ? ` Dernier vainqueur : ${latestWinner}.` : ""}`,
+    en: `${enHead} Most titles: ${top}.${latestWinner ? ` Latest winner: ${latestWinner}.` : ""}`,
+  };
 }
 
 async function buildHub(
@@ -292,9 +317,10 @@ async function buildHub(
     runnerUp: asText(row[3]),
   }));
 
-  const leaders = countTitles(rawEditions, standingsFr.icons, standingsFr.iconTones);
+  const leaders = countFranchiseTitles(rawEditions, franchises, standingsFr.icons, standingsFr.iconTones);
   const latestWithWinner = [...rawEditions].reverse().find((e) => e.winner && e.winner !== "—");
   const editions = [...rawEditions].reverse().slice(0, STANDINGS_LIMIT);
+  const standingsText = standingsSummary(spec.short, rawEditions, leaders, latestWithWinner?.winner ?? null);
 
   const championRows = (presenceFr.table?.rows ?? [])
     .slice(0, CHAMPIONS_LIMIT)
@@ -390,7 +416,7 @@ async function buildHub(
     },
     standings: {
       totalEvents: rawEditions.length,
-      summary: { fr: standingsFr.summary, en: standingsEn.summary },
+      summary: standingsText,
       leaders,
       editions,
     },
@@ -412,7 +438,7 @@ async function buildHub(
     sources,
   });
 
-  const soleLeader = franchiseTitleLeader(rawEditions, franchises);
+  const soleLeader = soleTitleLeader(leaders);
 
   const indexEntry: CompetitionIndexEntry = {
     slug: spec.slug,
