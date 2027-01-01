@@ -48,4 +48,6 @@ next-env.d.ts
 
 # display lab fixtures (bun run lab:build)
 /public/lab-fixtures/
+# empirical study data (bun run study:build)
+/src/app/study/study-data.generated.json
 .neon
