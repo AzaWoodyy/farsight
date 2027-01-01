@@ -1,13 +1,13 @@
 import { beforeEach, expect, mock, spyOn, test } from "bun:test";
 
 let prerendering = false;
-let claims: Record<string, unknown> = {};
+let invited = false;
 let reads = 0;
 
 await mock.module("next/cache", () => ({ io: () => (prerendering ? new Promise<void>(() => {}) : Promise.resolve()) }));
 
 await mock.module("@clerk/nextjs/server", () => ({
-  auth: async () => ({ userId: "user_1", sessionClaims: claims }),
+  auth: async () => ({ userId: "user_1", sessionClaims: invited ? { metadata: { chat: true } } : {} }),
   clerkClient: async () => ({
     users: {
       getUser: async () => {
@@ -23,7 +23,7 @@ const { chatAccess } = await import("../src/lib/auth/chat-access");
 
 beforeEach(() => {
   prerendering = false;
-  claims = {};
+  invited = false;
   reads = 0;
 });
 
@@ -47,7 +47,7 @@ test("a remembered account never reads the clock while its page is prerendered",
 
 test("a grant in the session token needs neither the clock nor Clerk's API", async () => {
   prerendering = true;
-  claims = { metadata: { chat: true } };
+  invited = true;
 
   expect(await chatAccess()).toEqual({ state: "allowed", userId: "user_1" });
   expect(reads).toBe(0);
