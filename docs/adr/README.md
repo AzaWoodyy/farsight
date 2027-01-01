@@ -141,6 +141,7 @@ One file per decision area, numbered in the order they were written down. The co
 - [Metadata, hreflang, sitemap dates and robots](0103-search-metadata-and-sitemap.md)
 - [Display lab: stable variant ids and a made-up trace](0104-display-lab-fixtures.md)
 - [The fallback of Geist Mono is a monospaced font of the same width](0126-font-fallback-metrics.md)
+- [Competition hubs are build-time snapshots outside the API bundles](0128-competition-hubs.md)
 
 ## Build, CI and operations
 
