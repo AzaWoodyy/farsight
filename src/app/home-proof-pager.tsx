@@ -88,7 +88,7 @@ export function HomeProofPager({ label, titles }: { label: string; titles: strin
             }}
             className="flex h-11 items-center px-0.5 pointer-coarse:px-2.5 sm:pointer-fine:h-6"
           >
-            <span className="block h-1 w-6 overflow-hidden bg-line">
+            <span className="block h-1 w-6 overflow-hidden bg-foreground/50">
               <span className="proof-progress block h-full bg-accent" />
             </span>
           </button>

@@ -194,7 +194,7 @@ function Console({ proof, coverage, below, initial }: HomeParts) {
     <section data-console data-initial={initial ? "" : undefined}>
       {first && modules && <modules.chat.ChatEngine controls={chat} onChange={onChatChange} first={first} />}
       {askedText && <h1 className="sr-only">{askedText}</h1>}
-      <div className={askedText ? undefined : "mt-8 grid items-start gap-x-10 gap-y-10 sm:mt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"}>
+      <div className={askedText ? undefined : "mt-8 grid grid-cols-1 items-start gap-x-10 gap-y-10 sm:mt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"}>
         <div>
           {!askedText && (
             <>
