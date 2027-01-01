@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { COMPETITION_SLUGS } from "../src/app/competitions/catalog";
-import { sitemapEntries } from "../src/app/i18n/metadata";
+import { pageMetadata, sitemapEntries } from "../src/app/i18n/metadata";
 import robots from "../src/app/robots";
 
 test("the sitemap dates each page with its own day and keeps its alternates", () => {
@@ -31,18 +31,21 @@ test("the sitemap dates each page with its own day and keeps its alternates", ()
   expect(byUrl["https://askfarsight.com/en"]?.alternates?.languages).toEqual({
     fr: "https://askfarsight.com",
     en: "https://askfarsight.com/en",
-    "x-default": "https://askfarsight.com",
+    "x-default": "https://askfarsight.com/en",
   });
+  expect(byUrl["https://askfarsight.com/comment-ca-marche"]?.alternates?.languages?.["x-default"]).toBe("https://askfarsight.com/en/how-it-works");
+  expect(byUrl["https://askfarsight.com/mentions-legales"]?.alternates?.languages?.["x-default"]).toBe("https://askfarsight.com/en/legal-notice");
   expect(byUrl["https://askfarsight.com/competitions/lck"]?.alternates?.languages).toEqual({
     fr: "https://askfarsight.com/competitions/lck",
     en: "https://askfarsight.com/en/competitions/lck",
-    "x-default": "https://askfarsight.com/competitions/lck",
+    "x-default": "https://askfarsight.com/en/competitions/lck",
   });
   expect(byUrl["https://askfarsight.com/en/competitions/lck"]?.alternates?.languages).toEqual({
     fr: "https://askfarsight.com/competitions/lck",
     en: "https://askfarsight.com/en/competitions/lck",
-    "x-default": "https://askfarsight.com/competitions/lck",
+    "x-default": "https://askfarsight.com/en/competitions/lck",
   });
+  expect(pageMetadata("fr", "home").alternates?.languages).toEqual({ fr: "/", en: "/en", "x-default": "/en" });
 
   for (const entry of entries) expect(entry).not.toHaveProperty("changeFrequency");
 });

@@ -8821,6 +8821,120 @@
           "in-game statistics (solo kills) of Faker at First Stand"
         ]
       }
+    },
+    {
+      "id": "champion-bare-akshan",
+      "question": "akshan",
+      "tags": [
+        "champion",
+        "self_correction"
+      ],
+      "expect": {
+        "route": "champion_event_stats",
+        "champion": "Akshan",
+        "input": {
+          "league": null,
+          "yearFrom": null
+        },
+        "attempts": 2,
+        "rowsMin": 1,
+        "totals": {
+          "picks": 62,
+          "bans": 101,
+          "wins": 27
+        },
+        "notes": [
+          "Akshan n'a été ni pické ni banni aux Worlds (qualifications exclues) : affichage de toutes les compétitions."
+        ]
+      }
+    },
+    {
+      "id": "en-champion-bare-akshan",
+      "question": "akshan",
+      "locale": "en",
+      "tags": [
+        "champion",
+        "self_correction",
+        "english"
+      ],
+      "expect": {
+        "route": "champion_event_stats",
+        "champion": "Akshan",
+        "input": {
+          "league": null
+        },
+        "attempts": 2,
+        "rowsMin": 1,
+        "totals": {
+          "picks": 62
+        },
+        "notes": [
+          "Akshan was neither picked nor banned at Worlds (qualifiers excluded): showing all competitions."
+        ],
+        "summaryIncludes": [
+          "Akshan across all competitions"
+        ]
+      }
+    },
+    {
+      "id": "champion-bare-akshan-year",
+      "question": "Akshan 2022",
+      "tags": [
+        "champion",
+        "self_correction"
+      ],
+      "expect": {
+        "route": "champion_event_stats",
+        "champion": "Akshan",
+        "input": {
+          "league": null,
+          "yearFrom": 2022,
+          "yearTo": 2022
+        },
+        "attempts": 2,
+        "rowsMin": 1,
+        "totals": {
+          "picks": 51
+        },
+        "notes": [
+          "aux Worlds en 2022"
+        ]
+      }
+    },
+    {
+      "id": "champion-akshan-worlds-named",
+      "question": "Akshan aux Worlds",
+      "tags": [
+        "champion",
+        "worlds"
+      ],
+      "expect": {
+        "route": "champion_event_stats",
+        "champion": "Akshan",
+        "league": "World Championship",
+        "rows": 0,
+        "attempts": 1,
+        "summaryIncludes": [
+          "Aucune partie d'Akshan aux Worlds dans la base."
+        ]
+      }
+    },
+    {
+      "id": "champion-bare-azir",
+      "question": "Azir",
+      "tags": [
+        "champion"
+      ],
+      "expect": {
+        "route": "champion_event_stats",
+        "champion": "Azir",
+        "league": "World Championship",
+        "attempts": 1,
+        "rowsMin": 1,
+        "notes": [
+          "Aucune compétition précisée : recherche sur les Worlds."
+        ]
+      }
     }
   ]
 }

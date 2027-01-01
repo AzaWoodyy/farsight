@@ -11,7 +11,7 @@ import {
   curatedQuestions,
 } from "../src/app/competitions/catalog";
 import { fallbackHub, fallbackIndex, parseCompetitionHub, parseCompetitionIndex } from "../src/app/competitions/schema";
-import { routeMetadata, routeMetadataWithImages } from "../src/app/i18n/metadata";
+import { routeMetadata } from "../src/app/i18n/metadata";
 import { LEAGUES } from "../src/lib/domain/leagues";
 import { LOCALES } from "../src/lib/locale";
 import { countFranchiseTitles, dedupeSources, soleTitleLeader, standingsSummary } from "./competitions/build";
@@ -71,30 +71,30 @@ test("fallback competition payloads round-trip through the strict Zod parsers", 
   }
 });
 
-test("competition routes emit reciprocal hreflang, self-canonical, and WebPage + BreadcrumbList JSON-LD", async () => {
+test("competition routes emit reciprocal hreflang, self-canonical, and WebPage + BreadcrumbList JSON-LD", () => {
   const worlds = competitionSpec("worlds")!;
   const frMeta = routeMetadata("fr", competitionPaths("worlds"), { title: worlds.metaTitle.fr, description: worlds.metaDescription.fr });
   const enMeta = routeMetadata("en", competitionPaths("worlds"), { title: worlds.metaTitle.en, description: worlds.metaDescription.en });
 
   expect(frMeta.alternates).toEqual({
     canonical: "/competitions/worlds",
-    languages: { fr: "/competitions/worlds", en: "/en/competitions/worlds", "x-default": "/competitions/worlds" },
+    languages: { fr: "/competitions/worlds", en: "/en/competitions/worlds", "x-default": "/en/competitions/worlds" },
   });
   expect(enMeta.alternates).toEqual({
     canonical: "/en/competitions/worlds",
-    languages: { fr: "/competitions/worlds", en: "/en/competitions/worlds", "x-default": "/competitions/worlds" },
+    languages: { fr: "/competitions/worlds", en: "/en/competitions/worlds", "x-default": "/en/competitions/worlds" },
   });
   expect(frMeta.openGraph).not.toHaveProperty("images");
   expect(enMeta.twitter).not.toHaveProperty("images");
 
-  const withImages = await routeMetadataWithImages(
+  const withImages = routeMetadata(
     "en",
     competitionPaths("worlds"),
     { title: worlds.metaTitle.en, description: worlds.metaDescription.en },
-    Promise.resolve({
+    {
       openGraph: { images: [{ url: "https://askfarsight.com/en/opengraph-image" }] },
       twitter: { images: [{ url: "https://askfarsight.com/en/opengraph-image" }] },
-    }),
+    },
   );
 
   expect(withImages.openGraph).toHaveProperty("images");

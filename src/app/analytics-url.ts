@@ -1,4 +1,4 @@
-const CAMPAIGN = ["utm_source", "utm_medium", "utm_campaign"] as const;
+const CAMPAIGN = ["utm_source", "utm_medium", "utm_campaign", "googsrc"] as const;
 
 export function pathAndCampaign(href: string): string {
   const url = new URL(href);

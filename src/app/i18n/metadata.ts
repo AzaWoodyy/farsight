@@ -1,18 +1,20 @@
 import type { Metadata, MetadataRoute } from "next";
 import { absoluteUrl, SITE } from "../brand/site";
 import { COMPETITION_SLUGS, competitionPaths } from "../competitions/catalog";
-import { DEFAULT_LOCALE, isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
+import { isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
 import { SHELL } from "./shell";
 
-type ParentImages = Promise<{
+const X_DEFAULT_LOCALE: Locale = "en";
+
+type ParentImages = {
   openGraph?: { images?: NonNullable<Metadata["openGraph"]>["images"] } | null;
   twitter?: { images?: NonNullable<Metadata["twitter"]>["images"] } | null;
-}>;
+};
 
 function languagesFor(paths: Record<Locale, string>, locale: Locale, url: (path: string) => string): Record<string, string> | undefined {
   if (PUBLIC_LOCALES.length < 2 || !isPublic(locale)) return undefined;
 
-  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(paths[l])]), ["x-default", url(paths[DEFAULT_LOCALE])]]);
+  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(paths[l])]), ["x-default", url(paths[X_DEFAULT_LOCALE])]]);
 }
 
 export function rootMetadata(locale: Locale): Metadata {
@@ -30,43 +32,44 @@ export function rootMetadata(locale: Locale): Metadata {
   };
 }
 
-export function routeMetadata(locale: Locale, paths: Record<Locale, string>, text?: { title: string; description: string }): Metadata {
+export function routeMetadata(
+  locale: Locale,
+  paths: Record<Locale, string>,
+  text?: { title: string; description: string },
+  parent?: ParentImages,
+): Metadata {
   const path = paths[locale];
   const alternates = { canonical: path, languages: languagesFor(paths, locale, (p) => p) };
 
   if (!text) return { alternates };
 
-  return {
-    ...text,
-    alternates,
-    openGraph: { type: "website", locale: OG_LOCALE[locale], siteName: SITE.name, ...text, url: path },
-    twitter: { card: "summary_large_image", ...text },
-  };
-}
+  const ogImages = parent?.openGraph?.images;
+  const twitterImages = parent?.twitter?.images;
 
-export async function routeMetadataWithImages(
-  locale: Locale,
-  paths: Record<Locale, string>,
-  text: { title: string; description: string },
-  parent: ParentImages,
-): Promise<Metadata> {
-  const resolved = await parent;
-  const path = paths[locale];
-  const alternates = { canonical: path, languages: languagesFor(paths, locale, (p) => p) };
-  const openGraph: NonNullable<Metadata["openGraph"]> = { type: "website", locale: OG_LOCALE[locale], siteName: SITE.name, ...text, url: path };
-  const twitter: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", ...text };
-  const ogImages = resolved.openGraph?.images;
-  const twitterImages = resolved.twitter?.images;
+  const openGraph: NonNullable<Metadata["openGraph"]> = {
+    type: "website",
+    locale: OG_LOCALE[locale],
+    siteName: SITE.name,
+    ...text,
+    url: path,
+  };
 
   if (Array.isArray(ogImages) ? ogImages.length > 0 : ogImages != null) openGraph.images = ogImages;
+
+  const twitter: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", ...text };
 
   if (Array.isArray(twitterImages) ? twitterImages.length > 0 : twitterImages != null) twitter.images = twitterImages;
 
   return { ...text, alternates, openGraph, twitter };
 }
 
-export function pageMetadata(locale: Locale, page: PageKey, text?: { title: string; description: string }): Metadata {
-  return routeMetadata(locale, PATHS[page], text);
+export function pageMetadata(
+  locale: Locale,
+  page: PageKey,
+  text?: { title: string; description: string },
+  parent?: ParentImages,
+): Metadata {
+  return routeMetadata(locale, PATHS[page], text, parent);
 }
 
 export function sitemapEntries(lastModified: Partial<Record<PageKey, string>> = {}): MetadataRoute.Sitemap {

@@ -149,6 +149,7 @@ export const LAB_GROUPS: LabGroup[] = [
       { id: "champion-runes", label: "runes", question: "Runes de Yunara aux Worlds 2026" },
       { id: "champion-spells", label: "sorts d'invocateur", question: "sorts d'invocateur de Yunara aux Worlds 2026" },
       { id: "champion-split", label: "un split de ligue", question: "stats de Lee Sin en LCK spring 2024" },
+      { id: "champion-everywhere", label: "jamais aux Worlds", question: "Akshan" },
       { id: "champion-old", label: "avant les runes", question: "stats d'Ahri aux Worlds 2015" },
     ],
   },

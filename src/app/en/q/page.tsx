@@ -1,25 +1,29 @@
-import { connection } from "next/server";
-import { Suspense } from "react";
-import { answerMetadata } from "../../answer-metadata";
+import { answerMetadata, resolveAnswerLink } from "../../answer-metadata";
 import { HomePage } from "../../home-page";
+import { InitialAnswerView } from "../../initial-answer";
+
+export const instant = false;
 
 export async function generateMetadata({ searchParams }: PageProps<"/en/q">) {
   return answerMetadata("en", await searchParams);
 }
 
-async function PerRequest() {
-  await connection();
+export default async function AnswerLink({ searchParams }: PageProps<"/en/q">) {
+  const resolved = await resolveAnswerLink("en", await searchParams);
 
-  return null;
-}
-
-export default function AnswerLink() {
   return (
-    <>
-      <HomePage locale="en" />
-      <Suspense>
-        <PerRequest />
-      </Suspense>
-    </>
+    <HomePage
+      locale="en"
+      initial={
+        resolved
+          ? {
+              question: resolved.question,
+              answer: resolved.shared.answer,
+              steps: resolved.shared.steps,
+              view: <InitialAnswerView answer={resolved.shared.answer} />,
+            }
+          : undefined
+      }
+    />
   );
 }

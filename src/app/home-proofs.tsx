@@ -271,7 +271,7 @@ function Body({ p, locale, text }: { p: HomeProof; locale: Locale; text: Texts }
 }
 
 export const proofScript = (count: number) =>
-  `{const s=document.currentScript.parentElement,p=new URLSearchParams(location.search).get("proof"),n=p===null||p===""?NaN:Number(p),f=Number.isInteger(n)&&n>=0&&n<${count};s.setAttribute("data-proof",f?n:Math.floor(Math.random()*${count}));if(f)s.setAttribute("data-proof-fixed","")}`;
+  `{const s=document.currentScript.parentElement,p=new URLSearchParams(location.search).get("proof"),n=p===null||p===""?NaN:Number(p),f=Number.isInteger(n)&&n>=0&&n<${count};s.setAttribute("data-proof",f?n:0);if(f)s.setAttribute("data-proof-fixed","")}`;
 
 export function HomeProofsView({ locale, proofs }: { locale: Locale; proofs: HomeProofs }) {
   const text = SHELL[locale].home.proof;
