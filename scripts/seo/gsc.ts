@@ -4,9 +4,13 @@ import type { FetchLike } from "./io";
 export const GSC_ENDPOINT_BASE = "https://www.googleapis.com/webmasters/v3/sites";
 export const GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GSC_SCOPES = ["overall", "generativeAi"] as const;
-export const GSC_DIMENSIONS = ["page", "country", "device", "date"] as const;
+export const GSC_COMPARED_DIMENSIONS = ["page", "country", "device"] as const;
+
+export const GSC_DIMENSIONS = [...GSC_COMPARED_DIMENSIONS, "date"] as const;
 
 export type GscScope = (typeof GSC_SCOPES)[number];
+
+export type GscComparedDimension = (typeof GSC_COMPARED_DIMENSIONS)[number];
 
 export type GscDimension = (typeof GSC_DIMENSIONS)[number];
 
@@ -74,7 +78,15 @@ export type GscDimensionRow = {
   delta: GscDelta;
 };
 
-export type GscBreakdowns = Record<GscDimension, GscDimensionRow[]>;
+export type GscDailyRow = {
+  date: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number | null;
+};
+
+export type GscBreakdowns = Record<GscComparedDimension, GscDimensionRow[]> & { date: GscDailyRow[] };
 
 export type GscAiShare = {
   currentClicksPct: number | null;
@@ -249,8 +261,26 @@ export function computeAiShare(overall: GscPeriodComparison, generativeAi: GscPe
   };
 }
 
+export function extractDailyRows(response: GscResponse, includePosition: boolean): GscDailyRow[] {
+  const rows: GscDailyRow[] = [];
+
+  for (const row of response.rows) {
+    const date = row.keys[0];
+
+    if (!date) continue;
+    rows.push({
+      date,
+      clicks: row.clicks,
+      impressions: row.impressions,
+      ctr: row.ctr,
+      position: includePosition && row.position !== undefined ? row.position : null,
+    });
+  }
+
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function compareDimensionRows(
-  dimension: GscDimension,
   currentResponse: GscResponse,
   previousResponse: GscResponse,
   includePosition: boolean,
@@ -290,10 +320,6 @@ export function compareDimensionRows(
     const previous = previousByKey.get(key) ?? emptyMetrics();
 
     rows.push({ key, current, previous, delta: diffMetrics(current, previous) });
-  }
-
-  if (dimension === "date") {
-    return rows.sort((a, b) => a.key.localeCompare(b.key));
   }
 
   return rows.sort((a, b) => b.current.clicks - a.current.clicks || b.current.impressions - a.current.impressions || a.key.localeCompare(b.key));
@@ -435,7 +461,7 @@ export async function fetchGscSection(
     const aiBreakdowns = emptyBreakdowns();
     const hasAi = aiCurrent.rows.length > 0 || aiPrevious.rows.length > 0;
 
-    for (const dimension of GSC_DIMENSIONS) {
+    for (const dimension of GSC_COMPARED_DIMENSIONS) {
       const limit = DIMENSION_LIMITS[dimension];
 
       const [curOverall, prevOverall] = await Promise.all([
@@ -443,7 +469,7 @@ export async function fetchGscSection(
         queryGsc(credentials.siteUrl, token, gscQueryBody(windows.previous, "overall", [dimension], limit), fetchImpl),
       ]);
 
-      overallBreakdowns[dimension] = compareDimensionRows(dimension, curOverall, prevOverall, true);
+      overallBreakdowns[dimension] = compareDimensionRows(curOverall, prevOverall, true);
 
       if (hasAi) {
         const [curAi, prevAi] = await Promise.all([
@@ -451,8 +477,28 @@ export async function fetchGscSection(
           queryGsc(credentials.siteUrl, token, gscQueryBody(windows.previous, "generativeAi", [dimension], limit), fetchImpl),
         ]);
 
-        aiBreakdowns[dimension] = compareDimensionRows(dimension, curAi, prevAi, false);
+        aiBreakdowns[dimension] = compareDimensionRows(curAi, prevAi, false);
       }
+    }
+
+    const overallDaily = await queryGsc(
+      credentials.siteUrl,
+      token,
+      gscQueryBody(windows.current, "overall", ["date"], DIMENSION_LIMITS.date),
+      fetchImpl,
+    );
+
+    overallBreakdowns.date = extractDailyRows(overallDaily, true);
+
+    if (hasAi) {
+      const aiDaily = await queryGsc(
+        credentials.siteUrl,
+        token,
+        gscQueryBody(windows.current, "generativeAi", ["date"], DIMENSION_LIMITS.date),
+        fetchImpl,
+      );
+
+      aiBreakdowns.date = extractDailyRows(aiDaily, false);
     }
 
     return buildGscSummary(

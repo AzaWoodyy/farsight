@@ -118,6 +118,34 @@ describe("aggregateDemand", () => {
     expect(report.dimensions.locale).toEqual({ buckets: [{ value: "fr", count: 2 }], belowThreshold: 1 });
   });
 
+  test("keeps open-ended periods distinct from single-year buckets", () => {
+    const roots: RootObservation[] = [
+      makeRoot({ traceId: "o1", input: "since 2024 a" }),
+      makeRoot({ traceId: "o2", input: "since 2024 b" }),
+      makeRoot({ traceId: "o3", input: "exact 2024" }),
+      makeRoot({ traceId: "o4", input: "until 2015 a" }),
+      makeRoot({ traceId: "o5", input: "until 2015 b" }),
+    ];
+
+    const understands: UnderstandObservation[] = [
+      { traceId: "o1", output: { players: [], teams: [], league: null, yearFrom: 2024, yearTo: null } },
+      { traceId: "o2", output: { players: [], teams: [], league: null, yearFrom: 2024, yearTo: null } },
+      { traceId: "o3", output: { players: [], teams: [], league: null, yearFrom: 2024, yearTo: 2024 } },
+      { traceId: "o4", output: { players: [], teams: [], league: null, yearFrom: null, yearTo: 2015 } },
+      { traceId: "o5", output: { players: [], teams: [], league: null, yearFrom: null, yearTo: 2015 } },
+    ];
+
+    const report = aggregateDemand(roots, understands, { ...META, minCount: 2 });
+
+    expect(report.dimensions.year).toEqual({
+      buckets: [
+        { value: "<=2015", count: 2 },
+        { value: "2024+", count: 2 },
+      ],
+      belowThreshold: 1,
+    });
+  });
+
   test("falls back to closed allow-list league and 4-digit years when understand span is absent, without leaking raw text", () => {
     const privateQuestion = "contact me at private.user@example.test about MSI 2024 secretword";
 

@@ -128,9 +128,9 @@ function formatYearSpan(yearFrom: number | null, yearTo: number | null): string 
     return yearTo > yearFrom ? `${yearFrom}-${yearTo}` : String(yearFrom);
   }
 
-  if (yearFrom !== null) return String(yearFrom);
+  if (yearFrom !== null) return `${yearFrom}+`;
 
-  if (yearTo !== null) return String(yearTo);
+  if (yearTo !== null) return `<=${yearTo}`;
 
   return null;
 }

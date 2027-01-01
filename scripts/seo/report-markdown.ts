@@ -1,6 +1,6 @@
 import type { BingDatasetSummary, BingSection } from "./bing";
 import type { TechnicalChecks } from "./checks";
-import type { ComparisonWindows, GscDimensionRow, GscPeriodComparison, GscSection } from "./gsc";
+import type { ComparisonWindows, GscDailyRow, GscDimensionRow, GscPeriodComparison, GscSection } from "./gsc";
 
 export type SeoReportPayload = {
   generatedAt: string;
@@ -65,6 +65,25 @@ function dimensionTable(title: string, rows: readonly GscDimensionRow[], limit: 
     const base = `| ${cell(row.key)} | ${fmtInt(row.current.clicks)} (${fmtSignedInt(row.delta.clicks)}) | ${fmtInt(row.current.impressions)} (${fmtSignedInt(row.delta.impressions)}) | ${fmtCtr(row.current.ctr)} |`;
 
     return includePosition ? `${base} ${fmtPos(row.current.position)} |` : base;
+  });
+
+  return [`### ${title}`, "", header, sep, ...lines, ""];
+}
+
+function dailyTable(title: string, rows: readonly GscDailyRow[], limit: number, includePosition: boolean): string[] {
+  if (rows.length === 0) return [];
+  const shown = rows.slice(-limit);
+
+  const header = includePosition
+    ? "| Date | Clicks | Impressions | CTR | Position |"
+    : "| Date | Clicks | Impressions | CTR |";
+
+  const sep = includePosition ? "|---|---|---|---|---|" : "|---|---|---|---|";
+
+  const lines = shown.map((row) => {
+    const base = `| ${cell(row.date)} | ${fmtInt(row.clicks)} | ${fmtInt(row.impressions)} | ${fmtCtr(row.ctr)} |`;
+
+    return includePosition ? `${base} ${fmtPos(row.position)} |` : base;
   });
 
   return [`### ${title}`, "", header, sep, ...lines, ""];
@@ -135,7 +154,7 @@ function gscMarkdown(gsc: GscSection): string[] {
     ...dimensionTable("Overall top pages", gsc.breakdowns.overall.page, 20, true),
     ...dimensionTable("Overall top countries", gsc.breakdowns.overall.country, 10, true),
     ...dimensionTable("Overall by device", gsc.breakdowns.overall.device, 10, true),
-    ...dimensionTable("Overall daily series (latest 14 days)", gsc.breakdowns.overall.date.slice(-14), 14, true),
+    ...dailyTable("Overall daily series (latest 14 days)", gsc.breakdowns.overall.date, 14, true),
   );
 
   if (!gsc.generativeAi.empty) {
@@ -143,7 +162,7 @@ function gscMarkdown(gsc: GscSection): string[] {
       ...dimensionTable("Generative AI top pages", gsc.breakdowns.generativeAi.page, 20, false),
       ...dimensionTable("Generative AI top countries", gsc.breakdowns.generativeAi.country, 10, false),
       ...dimensionTable("Generative AI by device", gsc.breakdowns.generativeAi.device, 10, false),
-      ...dimensionTable("Generative AI daily series (latest 14 days)", gsc.breakdowns.generativeAi.date.slice(-14), 14, false),
+      ...dailyTable("Generative AI daily series (latest 14 days)", gsc.breakdowns.generativeAi.date, 14, false),
     );
   }
 

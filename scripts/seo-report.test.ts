@@ -10,6 +10,7 @@ import {
   compareDimensionRows,
   dateWindows,
   deriveRegularMetrics,
+  extractDailyRows,
   fetchGscSection,
   GSC_ENDPOINT_BASE,
   gscEndpoint,
@@ -152,8 +153,10 @@ describe("GSC request and aggregation", () => {
 
     const gscBodies = calls.flatMap((c) => (c.url.includes("searchAnalytics/query") ? [JSON.parse(c.body)] : []));
     const aiBreakdownCalls = gscBodies.filter((b) => b.scope === "generativeAi" && b.dimensions);
+    const prevDateCalls = gscBodies.filter((b) => b.dimensions?.includes("date") && b.startDate === windows.previous.startDate);
 
     expect(aiBreakdownCalls).toEqual([]);
+    expect(prevDateCalls).toEqual([]);
     expect(gscBodies.some((b) => b.dimensions?.includes("query"))).toBe(false);
   });
 
@@ -170,23 +173,21 @@ describe("GSC request and aggregation", () => {
     if (section.status === "skipped") expect(section.hint).toContain("GSC_SITE_URL");
   });
 
-  test("sorts date dimension ascending and other dimensions by clicks desc", () => {
-    const dates = compareDimensionRows(
-      "date",
+  test("sorts current daily rows ascending without previous-window deltas and sorts pages by clicks desc", () => {
+    const dates = extractDailyRows(
       {
         rows: [
           { keys: ["2026-12-03"], clicks: 5, impressions: 50, ctr: 0.1, position: 4 },
           { keys: ["2026-12-01"], clicks: 20, impressions: 100, ctr: 0.2, position: 3 },
         ],
       },
-      { rows: [] },
       true,
     );
 
-    expect(dates.map((r) => r.key)).toEqual(["2026-12-01", "2026-12-03"]);
+    expect(dates.map((r) => r.date)).toEqual(["2026-12-01", "2026-12-03"]);
+    expect(dates[0]).toEqual({ date: "2026-12-01", clicks: 20, impressions: 100, ctr: 0.2, position: 3 });
 
     const pages = compareDimensionRows(
-      "page",
       {
         rows: [
           { keys: ["https://example.test/b"], clicks: 2, impressions: 100, ctr: 0.02 },
@@ -350,7 +351,12 @@ describe("markdown rendering", () => {
       { rows: [{ keys: [], clicks: 40, impressions: 800, ctr: 0.05, position: 6.5 }] },
       { rows: [] },
       { rows: [] },
-      { page: [], country: [], device: [], date: [] },
+      {
+        page: [],
+        country: [],
+        device: [],
+        date: [{ date: "2026-12-28", clicks: 12, impressions: 200, ctr: 0.06, position: 5.5 }],
+      },
       { page: [], country: [], device: [], date: [] },
     );
 
@@ -368,5 +374,8 @@ describe("markdown rendering", () => {
     expect(md).toContain("Never sum them");
     expect(md).toContain("below Google's reporting threshold");
     expect(md).toContain("Regular (derived: overall - AI)");
+    expect(md).toContain("| Date | Clicks | Impressions | CTR | Position |");
+    expect(md).toContain("| 2026-12-28 | 12 | 200 | 6.00% | 5.5 |");
+    expect(md).not.toContain("12 (+12)");
   });
 });
