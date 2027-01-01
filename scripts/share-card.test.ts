@@ -1,9 +1,13 @@
+import { createServer } from "node:net";
 import { describe, expect, test } from "bun:test";
+import { z } from "zod";
 import { HOME, IDLE, initialScreen, isRunning, screenAfter } from "../src/app/console-screen";
 import { getLlm, llmStatus, withoutLlm } from "../src/lib/agent/llm";
-import { cardOf, clearShareCards, rememberCard, type ShareCard } from "../src/lib/agent/share";
+import type { Emit } from "../src/lib/agent/run";
+import { cardOf, clearShareCards, rememberCard, shareAnswer, type ShareCard } from "../src/lib/agent/share";
 import type { ChampionRankingInput } from "../src/lib/agent/tools";
 import type { Answer, ResultRow, SeriesDetail } from "../src/lib/agent/types";
+import { createPool } from "../src/lib/db/postgres";
 
 function answer(over: Partial<Omit<Answer, "meta">> = {}, meta: Partial<Answer["meta"]> = {}): Answer {
   return {
@@ -318,5 +322,112 @@ describe("initial server-rendered answer in the console", () => {
       question: { text: "Faker aux Worlds", sessionId: "s1" },
     });
     expect(screenAfter(screen, { type: "home" })).toBe(HOME);
+  });
+});
+
+describe("shareAnswer timeout and transient errors", () => {
+  test("a hanging lookup times out to null, aborts its signal, and evicts the cache entry so the next call retries", async () => {
+    clearShareCards();
+    let runs = 0;
+    let aborted = false;
+
+    const slow = async (_question: string, _emit: Emit, _now?: Date, signal?: AbortSignal): Promise<Answer> => {
+      runs++;
+      signal?.addEventListener("abort", () => {
+        aborted = true;
+      });
+
+      return new Promise(() => {});
+    };
+
+    const started = performance.now();
+    const first = await shareAnswer("Chovy aux Worlds", "fr", { timeoutMs: 25, run: slow });
+    const elapsed = performance.now() - started;
+
+    expect(first).toBeNull();
+    expect(elapsed).toBeLessThan(500);
+    expect(aborted).toBe(true);
+    expect(runs).toBe(1);
+
+    const second = await shareAnswer("Chovy aux Worlds", "fr", {
+      timeoutMs: 250,
+      run: async () => {
+        runs++;
+
+        return answer();
+      },
+    });
+
+    expect(runs).toBe(2);
+    expect(second?.card.title).toBe("Chovy — Worlds");
+  });
+
+  test("a transient error step returns null without poisoning the cache on the next call", async () => {
+    clearShareCards();
+    let runs = 0;
+
+    const errored = await shareAnswer("Chovy aux Worlds", "fr", {
+      run: async (_question, emit) => {
+        runs++;
+        emit({ type: "step", part: { step: "execute", state: "done", status: "error", title: "Erreur", entries: [] } });
+        emit({ type: "step", part: { step: "format", state: "done", status: "error", title: "Interrompu", entries: [] } });
+
+        return answer({}, { rowCount: 0 });
+      },
+    });
+
+    expect(errored).toBeNull();
+    expect(runs).toBe(1);
+
+    const recovered = await shareAnswer("Chovy aux Worlds", "fr", {
+      run: async () => {
+        runs++;
+
+        return answer();
+      },
+    });
+
+    expect(runs).toBe(2);
+    expect(recovered?.card.title).toBe("Chovy — Worlds");
+  });
+
+  test("a non-error no-card answer stays cached", async () => {
+    clearShareCards();
+    let runs = 0;
+
+    const run = async () => {
+      runs++;
+
+      return answer({}, { ambiguities: [{ ...homonym, uncertain: true }] });
+    };
+
+    expect(await shareAnswer("Peanut", "fr", { run })).toBeNull();
+    expect(await shareAnswer("Peanut", "fr", { run })).toBeNull();
+    expect(runs).toBe(1);
+  });
+
+  test("createPool bounds hung TCP handshakes via connectionTimeoutMillis", async () => {
+    const server = createServer(() => {});
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = z.object({ port: z.number() }).parse(server.address());
+    const pool = createPool(`postgres://user:pass@127.0.0.1:${port}/db`, { max: 1, connectionTimeoutMillis: 60 });
+
+    try {
+      const started = performance.now();
+      let failed = false;
+
+      try {
+        await pool.query("SELECT 1");
+      } catch {
+        failed = true;
+      }
+
+      expect(failed).toBe(true);
+      expect(performance.now() - started).toBeLessThan(1_000);
+    } finally {
+      await pool.end();
+      server.close();
+    }
   });
 });

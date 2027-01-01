@@ -656,6 +656,12 @@ const ChampionStatsRow = z.object({
   picks: z.number(),
   wins: z.number(),
   bans: z.number(),
+  total_picks: z.number(),
+  total_wins: z.number(),
+  total_bans: z.number(),
+  total_events: z.number(),
+  first_year: z.number().nullable(),
+  last_year: z.number().nullable(),
   players: PlayerCounts,
 });
 
@@ -2029,18 +2035,28 @@ player_counts AS (
   SELECT ev.event_page, p.player, COUNT(*) AS n
   FROM picks p JOIN ev ON ev.game_id = p.game_id
   GROUP BY ev.event_page, p.player
+),
+events AS (
+  SELECT ev.year, ANY_VALUE(ev.league_short) AS league_short, ev.event_page, MIN(ev.tournament) AS tournament,
+         MIN(ev.played_at) AS first_played_at, MAX(ev.played_at) AS last_played_at,
+         COUNT(*) AS games, COUNT(p.game_id) AS picks, COALESCE(SUM(p.win), 0) AS wins, COUNT(b.game_id) AS bans
+  FROM ev
+  LEFT JOIN picks p ON p.game_id = ev.game_id
+  LEFT JOIN bans b ON b.game_id = ev.game_id
+  GROUP BY ev.year, ev.event_page
+  HAVING COUNT(p.game_id) + COUNT(b.game_id) > 0
 )
-SELECT ev.year, ANY_VALUE(ev.league_short) AS league_short, ev.event_page, MIN(ev.tournament) AS tournament,
-       COUNT(*) AS games, COUNT(p.game_id) AS picks, COALESCE(SUM(p.win), 0) AS wins, COUNT(b.game_id) AS bans,
+SELECT e.year, e.league_short, e.event_page, e.tournament,
+       e.games, e.picks, e.wins, e.bans,
        (SELECT COUNT(*) FROM ev) AS scope_games, (SELECT MIN(year) FROM ev) AS scope_from, (SELECT MAX(year) FROM ev) AS scope_to,
+       COALESCE(SUM(e.picks) OVER (), 0) AS total_picks, COALESCE(SUM(e.wins) OVER (), 0) AS total_wins, COALESCE(SUM(e.bans) OVER (), 0) AS total_bans,
+       COUNT(*) OVER () AS total_events, MIN(e.year) OVER () AS first_year, MAX(e.year) OVER () AS last_year,
        (SELECT COALESCE(json_agg(json_build_object('player', pc.player, 'games', pc.n) ORDER BY pc.n DESC, pc.player), '[]'::json)
-          FROM player_counts pc WHERE pc.event_page = ev.event_page) AS players
-FROM ev
-LEFT JOIN picks p ON p.game_id = ev.game_id
-LEFT JOIN bans b ON b.game_id = ev.game_id
-GROUP BY ev.year, ev.event_page
-HAVING COUNT(p.game_id) + COUNT(b.game_id) > 0
-ORDER BY ev.year NULLS FIRST, MIN(ev.played_at) NULLS FIRST, ev.event_page`),
+          FROM player_counts pc WHERE pc.event_page = e.event_page) AS players
+FROM events e
+ORDER BY ${input.league === null
+  ? "e.year DESC NULLS LAST, e.last_played_at DESC NULLS LAST, e.event_page"
+  : "e.year NULLS FIRST, e.first_played_at NULLS FIRST, e.event_page"}`),
     };
   },
   relaxations: (input, entities) => {
@@ -2069,18 +2085,34 @@ ORDER BY ev.year NULLS FIRST, MIN(ev.played_at) NULLS FIRST, ev.event_page`),
   format: async (db, input, sqlRows): Promise<ToolOutput> => {
     const raw = z.array(ChampionStatsRow).parse(sqlRows);
     const league = await leagueShortName(db, input.league);
-    const sum = (k: "picks" | "bans" | "wins") => raw.reduce((n, r) => n + r[k], 0);
-    const picks = sum("picks");
-    const bans = sum("bans");
-    const wins = sum("wins");
     const first = raw[0];
+    const picks = first?.total_picks ?? 0;
+    const bans = first?.total_bans ?? 0;
+    const wins = first?.total_wins ?? 0;
+    const events = first?.total_events ?? raw.length;
     const games = first?.scope_games ?? 0;
-    const years = raw.map((r) => Number(r.year));
+    const years = first?.first_year != null && first.last_year != null ? [first.first_year, first.last_year] : raw.map((r) => Number(r.year));
 
     const scopeYears =
       first?.scope_from != null && first.scope_to != null && (first.scope_from < Math.min(...years) || first.scope_to > Math.max(...years))
         ? `, ${yearSpan([first.scope_from, first.scope_to])}`
         : "";
+
+    const notes: string[] = [];
+
+    if (events > raw.length) {
+      notes.push(
+        input.league === null
+          ? say(
+              `Tableau limité aux ${raw.length} tournois les plus récents sur ${events} : les totaux et le profil couvrent tout le périmètre. Précise une compétition ou une saison pour le détail complet.`,
+              `Table limited to the ${raw.length} most recent tournaments out of ${events}: totals and profile cover the full scope. Name a competition or season for the full breakdown.`,
+            )
+          : say(
+              `Tableau limité aux ${raw.length} premiers tournois sur ${events} : les totaux et le profil couvrent tout le périmètre. Précise une saison pour le détail complet.`,
+              `Table limited to the first ${raw.length} tournaments out of ${events}: totals and profile cover the full scope. Name a season for the full breakdown.`,
+            ),
+      );
+    }
 
     const icon = (await selectOne(db, z.object({ icon_url: z.string().nullable() }), "SELECT icon_url FROM champions WHERE name = ?", [
       input.champion,
@@ -2129,12 +2161,13 @@ ORDER BY ev.year NULLS FIRST, MIN(ev.played_at) NULLS FIRST, ev.event_page`),
         say(`Champions les plus joués ${inLeague(league) || "aux Worlds"}${hasPeriod(input) ? ` ${input.yearFrom ?? ""}`.trimEnd() : ""}`, `Most played champions ${inLeague(league) || "at Worlds"}${hasPeriod(input) ? ` ${input.yearFrom ?? ""}`.trimEnd() : ""}`),
         ...profile.players.slice(0, 2).map((p) => say(`Résultats de ${p.player} ${league === "Worlds" ? "à tous les Worlds" : inLeague(league)}`.trimEnd(), `${p.player}'s results ${league === "Worlds" ? "at every Worlds" : inLeague(league)}`.trimEnd())),
       ],
+      notes: notes.length ? notes : undefined,
       totals: {
         picks,
         bans,
         wins,
         games,
-        events: raw.length,
+        events,
         kda: profile.kda ?? nd(),
         top_player: profile.players[0]?.player ?? "",
         top_player_games: profile.players[0]?.games ?? 0,

@@ -124,6 +124,37 @@ const shared = new Map<string, Remembered<SharedAnswer>>();
 
 const CARD_TTL_MS = 5 * 60 * 1_000;
 const MAX_CARDS = 500;
+export const SHARE_TIMEOUT_MS = 4_000;
+
+export type ShareOptions = {
+  timeoutMs?: number;
+  run?: typeof runAgent;
+  now?: number;
+};
+
+function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>, timeoutMs: number): Promise<T> {
+  const controller = new AbortController();
+
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("shareAnswer timed out"));
+    }, timeoutMs);
+
+    Promise.resolve()
+      .then(() => work(controller.signal))
+      .then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      );
+  });
+}
 
 function remember<T>(cache: Map<string, Remembered<T>>, key: string, compute: () => Promise<T | null>, now = Date.now()): Promise<T | null> {
   const known = cache.get(key);
@@ -158,26 +189,40 @@ export function clearShareCards() {
   shared.clear();
 }
 
-export function shareAnswer(question: string, locale: Locale = DEFAULT_LOCALE): Promise<SharedAnswer | null> {
-  return remember(shared, `${locale}\n${question}`, async () => {
-    const steps = new Map<StepName, StepPart>();
+export function shareAnswer(
+  question: string,
+  locale: Locale = DEFAULT_LOCALE,
+  { timeoutMs = SHARE_TIMEOUT_MS, run = runAgent, now = Date.now() }: ShareOptions = {},
+): Promise<SharedAnswer | null> {
+  return remember(
+    shared,
+    `${locale}\n${question}`,
+    () =>
+      withTimeout(async (signal) => {
+        const steps = new Map<StepName, StepPart>();
 
-    const answer = await rulesOnly(() =>
-      runAgent(
-        question,
-        (event) => {
-          if (event.type === "step") steps.set(event.part.step, event.part);
-        },
-        undefined,
-        undefined,
-        locale,
-      ),
-    );
+        const answer = await rulesOnly(() =>
+          run(
+            question,
+            (event) => {
+              if (event.type === "step") steps.set(event.part.step, event.part);
+            },
+            undefined,
+            signal,
+            locale,
+          ),
+        );
 
-    const card = cardOf(answer, locale);
+        const list = [...steps.values()];
 
-    return card ? { answer, card, steps: [...steps.values()] } : null;
-  });
+        if (list.some((part) => part.status === "error")) throw new Error("shareAnswer step failed");
+
+        const card = cardOf(answer, locale);
+
+        return card ? { answer, card, steps: list } : null;
+      }, timeoutMs),
+    now,
+  );
 }
 
 export function shareCard(question: string, locale: Locale = DEFAULT_LOCALE): Promise<ShareCard | null> {
