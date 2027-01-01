@@ -22,8 +22,13 @@ const types = {
 
 export const usesNeonDriver = () => process.env.DATABASE_DRIVER === "neon";
 
-export function createPool(url: string, { schema, max = 5 }: { schema?: string; max?: number } = {}): PgPool {
-  const config: pg.PoolConfig = { connectionString: url, max, idleTimeoutMillis: 10_000, types };
+export const CONNECTION_TIMEOUT_MS = 4_000;
+
+export function createPool(
+  url: string,
+  { schema, max = 5, connectionTimeoutMillis = CONNECTION_TIMEOUT_MS }: { schema?: string; max?: number; connectionTimeoutMillis?: number } = {},
+): PgPool {
+  const config: pg.PoolConfig = { connectionString: url, max, idleTimeoutMillis: 10_000, connectionTimeoutMillis, types };
 
   if (schema) config.options = `-c search_path=${schema}`;
 
