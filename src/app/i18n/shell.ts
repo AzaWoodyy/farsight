@@ -9,6 +9,7 @@ const fr = {
   homeLabel: "Farsight, retour à l'accueil",
   skip: "Aller au contenu",
   chat: { label: "Conversation", short: "Chat", stage: "bêta", trail: "conversation (bêta)", opening: "Ouverture de la conversation…", closed: "La conversation n’est pas ouverte sur ce site pour l’instant." },
+  nav: { label: "Pages du site", competitions: "Compétitions", study: "Étude", compare: "Comparatif", how: "Fonctionnement" },
   theme: { toLight: "Passer au thème clair", toDark: "Passer au thème sombre" },
   footer: {
     data: "Données",
@@ -68,6 +69,23 @@ const fr = {
       updated: (day: string) => `, à jour au ${day}`,
       link: "Voir ce que la base couvre",
     },
+    hubs: {
+      heading: "Dix compétitions ont leur propre page",
+      all: "Toutes les compétitions",
+      groups: { international: "International", major: "Ligues majeures", regional: "France & EMEA" },
+      games: "parties",
+    },
+    study: {
+      heading: "Côté bleu, dragons et or à 15 minutes",
+      text: "Des taux de victoire comptés sur les parties pros de la base, sans échantillon ni estimation. La méthode, la couverture et les limites sont sur la même page.",
+      link: "Lire l'étude",
+      parts: [
+        { hash: "cotes", title: "Côté bleu contre côté rouge", measure: "par compétition, LPL comprise" },
+        { hash: "dragons", title: "Âmes du dragon et dragon ancestral", measure: "par élément, depuis le patch 9.23" },
+        { hash: "or-15", title: "Avance d'or à 15 minutes", measure: "par tranche de 1 000 d'or" },
+        { hash: "objectifs", title: "Premiers objectifs", measure: "first blood, dragon, héraut, tourelle, baron" },
+      ],
+    },
   },
 };
 
@@ -82,6 +100,7 @@ const en: Shell = {
   homeLabel: "Farsight, back to the home page",
   skip: "Skip to content",
   chat: { label: "Conversation", short: "Chat", stage: "beta", trail: "conversation (beta)", opening: "Opening the conversation…", closed: "The conversation is not open on this site for now." },
+  nav: { label: "Site pages", competitions: "Competitions", study: "Study", compare: "Compare", how: "How it works" },
   theme: { toLight: "Switch to the light theme", toDark: "Switch to the dark theme" },
   footer: {
     data: "Data from",
@@ -140,6 +159,23 @@ const en: Shell = {
       text: (games, competitions) => `${games} games from ${competitions} competitions`,
       updated: (day) => `, up to date as of ${day}`,
       link: "See what the database covers",
+    },
+    hubs: {
+      heading: "Ten competitions have their own page",
+      all: "All competitions",
+      groups: { international: "International", major: "Major leagues", regional: "France & EMEA" },
+      games: "games",
+    },
+    study: {
+      heading: "Blue side, dragons and 15-minute gold",
+      text: "Win rates counted on the pro games in the database, with no sampling and no estimate. The method, the coverage and the limits are on the same page.",
+      link: "Read the study",
+      parts: [
+        { hash: "sides", title: "Blue side vs red side", measure: "by competition, LPL included" },
+        { hash: "dragons", title: "Dragon souls and Elder Dragon", measure: "by element, since patch 9.23" },
+        { hash: "gold-15", title: "Gold lead at 15 minutes", measure: "by steps of 1,000 gold" },
+        { hash: "objectives", title: "First objectives", measure: "first blood, dragon, herald, tower, baron" },
+      ],
     },
   },
 };

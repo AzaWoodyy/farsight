@@ -32,7 +32,7 @@ export function HomeExamples() {
   return (
     <section aria-labelledby="examples" className="mt-10 sm:mt-12">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="examples" className="text-base font-semibold">
+        <h2 id="examples" className="text-base font-semibold sm:text-xl sm:tracking-[-0.01em]">
           {ui.examples.heading}
         </h2>
         <button type="button" onClick={() => setPaused((p) => !p)} className="marquee-toggle press tap text-xs text-muted hover:text-accent">
