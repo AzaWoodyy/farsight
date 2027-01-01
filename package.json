@@ -41,7 +41,7 @@
     "@opentelemetry/context-async-hooks": "3.2.0",
     "@opentelemetry/sdk-trace-base": "2.12.2",
     "@vercel/analytics": "2.0.1",
-    "@vercel/functions": "3.11.3",
+    "@vercel/functions": "4.0.8",
     "@vercel/speed-insights": "2.1.1",
     "ai": "7.1.20",
     "aws4fetch": "1.0.20",
