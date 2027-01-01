@@ -1,12 +1,14 @@
 import type { Metadata, MetadataRoute, ResolvedMetadata } from "next";
 import { absoluteUrl, SITE } from "../brand/site";
-import { DEFAULT_LOCALE, isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
+import { isPublic, type Locale, OG_LOCALE, PAGES, type PageKey, PATHS, PUBLIC_LOCALES } from "./locales";
 import { SHELL } from "./shell";
+
+const X_DEFAULT_LOCALE: Locale = "en";
 
 function languages(page: PageKey, locale: Locale, url: (path: string) => string): Record<string, string> | undefined {
   if (PUBLIC_LOCALES.length < 2 || !isPublic(locale)) return undefined;
 
-  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(PATHS[page][l])]), ["x-default", url(PATHS[page][DEFAULT_LOCALE])]]);
+  return Object.fromEntries([...PUBLIC_LOCALES.map((l) => [l, url(PATHS[page][l])]), ["x-default", url(PATHS[page][X_DEFAULT_LOCALE])]]);
 }
 
 export function rootMetadata(locale: Locale): Metadata {

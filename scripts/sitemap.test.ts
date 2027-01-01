@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { sitemapEntries } from "../src/app/i18n/metadata";
+import { pageMetadata, sitemapEntries } from "../src/app/i18n/metadata";
 import robots from "../src/app/robots";
 
 test("the sitemap dates each page with its own day and keeps its alternates", () => {
@@ -8,7 +8,10 @@ test("the sitemap dates each page with its own day and keeps its alternates", ()
 
   expect(Object.keys(byUrl)).toEqual(["https://askfarsight.com", "https://askfarsight.com/en", "https://askfarsight.com/comment-ca-marche", "https://askfarsight.com/en/how-it-works", "https://askfarsight.com/mentions-legales", "https://askfarsight.com/en/legal-notice"]);
   expect(entries.map((e) => e.lastModified)).toEqual(["2026-11-17", "2026-11-17", "2026-11-17", "2026-11-17", "2026-11-15", "2026-11-15"]);
-  expect(byUrl["https://askfarsight.com/en"]?.alternates?.languages).toEqual({ fr: "https://askfarsight.com", en: "https://askfarsight.com/en", "x-default": "https://askfarsight.com" });
+  expect(byUrl["https://askfarsight.com/en"]?.alternates?.languages).toEqual({ fr: "https://askfarsight.com", en: "https://askfarsight.com/en", "x-default": "https://askfarsight.com/en" });
+  expect(byUrl["https://askfarsight.com/comment-ca-marche"]?.alternates?.languages?.["x-default"]).toBe("https://askfarsight.com/en/how-it-works");
+  expect(byUrl["https://askfarsight.com/mentions-legales"]?.alternates?.languages?.["x-default"]).toBe("https://askfarsight.com/en/legal-notice");
+  expect(pageMetadata("fr", "home").alternates?.languages).toEqual({ fr: "/", en: "/en", "x-default": "/en" });
 
   for (const entry of entries) expect(entry).not.toHaveProperty("changeFrequency");
 });
