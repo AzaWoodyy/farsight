@@ -1,0 +1,145 @@
+import { expect, test } from "bun:test";
+import { competitionHubJsonLd, competitionIndexJsonLd } from "../src/app/brand/json-ld";
+import {
+  COMPETITION_INDEX_META,
+  COMPETITION_SLUGS,
+  COMPETITIONS,
+  competitionForLeague,
+  competitionPath,
+  competitionPaths,
+  competitionSpec,
+  curatedQuestions,
+} from "../src/app/competitions/catalog";
+import { fallbackHub, fallbackIndex, parseCompetitionHub, parseCompetitionIndex } from "../src/app/competitions/schema";
+import { routeMetadata, routeMetadataWithImages } from "../src/app/i18n/metadata";
+import { LEAGUES } from "../src/lib/domain/leagues";
+import { LOCALES } from "../src/lib/locale";
+import { expandPagePaths } from "./pages-without-db";
+
+test("curated competition catalog stays bounded, unique, and mapped to real leagues", () => {
+  const leagueNames = new Set<string>(LEAGUES.map((l) => l.name));
+
+  expect(COMPETITIONS.length).toBeGreaterThanOrEqual(8);
+  expect(COMPETITIONS.length).toBeLessThanOrEqual(10);
+  expect(new Set(COMPETITION_SLUGS).size).toBe(COMPETITIONS.length);
+
+  for (const spec of COMPETITIONS) {
+    expect(spec.slug).toMatch(/^[a-z0-9-]+$/);
+    expect(competitionSpec(spec.slug)).toBe(spec);
+    expect(leagueNames.has(spec.league)).toBe(true);
+    expect(spec.members.length).toBeGreaterThanOrEqual(1);
+
+    for (const member of spec.members) {
+      expect(leagueNames.has(member)).toBe(true);
+      expect(competitionForLeague(member)?.slug).toBe(spec.slug);
+    }
+
+    for (const locale of LOCALES) {
+      expect(spec.metaTitle[locale].length).toBeGreaterThan(10);
+      expect(spec.metaDescription[locale].length).toBeLessThan(150);
+      expect(curatedQuestions(spec, 2026)[locale]).toHaveLength(5);
+    }
+  }
+
+  expect(competitionForLeague("LoL The Champions")?.slug).toBe("lck");
+  expect(competitionForLeague("Europe League Championship Series")?.slug).toBe("lec");
+  expect(competitionForLeague("North America League Championship Series")?.slug).toBe("lcs");
+  expect(competitionForLeague("European Masters")?.slug).toBe("emea-masters");
+  expect(competitionForLeague("Tencent LoL Pro League")?.hasRiotData).toBe(false);
+  expect(competitionSpec("unknown")).toBeUndefined();
+
+  for (const locale of LOCALES) {
+    expect(COMPETITION_INDEX_META[locale].description.length).toBeLessThan(150);
+  }
+});
+
+test("fallback competition payloads round-trip through the strict Zod parsers", () => {
+  const index = parseCompetitionIndex(JSON.stringify(fallbackIndex()));
+
+  expect(index.hasData).toBe(false);
+  expect(index.hubs.map((h) => h.slug)).toEqual([...COMPETITION_SLUGS]);
+
+  for (const spec of COMPETITIONS) {
+    const hub = parseCompetitionHub(JSON.stringify(fallbackHub(spec)));
+
+    expect(hub.slug).toBe(spec.slug);
+    expect(hub.hasData).toBe(false);
+    expect(hub.questions.fr).toHaveLength(5);
+    expect(hub.questions.en).toHaveLength(5);
+    expect(hub.sources.length).toBeGreaterThanOrEqual(1);
+  }
+});
+
+test("competition routes emit reciprocal hreflang, self-canonical, and WebPage + BreadcrumbList JSON-LD", async () => {
+  const worlds = competitionSpec("worlds")!;
+  const frMeta = routeMetadata("fr", competitionPaths("worlds"), { title: worlds.metaTitle.fr, description: worlds.metaDescription.fr });
+  const enMeta = routeMetadata("en", competitionPaths("worlds"), { title: worlds.metaTitle.en, description: worlds.metaDescription.en });
+
+  expect(frMeta.alternates).toEqual({
+    canonical: "/competitions/worlds",
+    languages: { fr: "/competitions/worlds", en: "/en/competitions/worlds", "x-default": "/competitions/worlds" },
+  });
+  expect(enMeta.alternates).toEqual({
+    canonical: "/en/competitions/worlds",
+    languages: { fr: "/competitions/worlds", en: "/en/competitions/worlds", "x-default": "/competitions/worlds" },
+  });
+  expect(frMeta.openGraph).not.toHaveProperty("images");
+  expect(enMeta.twitter).not.toHaveProperty("images");
+
+  const withImages = await routeMetadataWithImages(
+    "en",
+    competitionPaths("worlds"),
+    { title: worlds.metaTitle.en, description: worlds.metaDescription.en },
+    Promise.resolve({
+      openGraph: { images: [{ url: "https://askfarsight.com/en/opengraph-image" }] },
+      twitter: { images: [{ url: "https://askfarsight.com/en/opengraph-image" }] },
+    }),
+  );
+
+  expect(withImages.openGraph).toHaveProperty("images");
+  expect(withImages.twitter).toHaveProperty("images");
+
+  const indexRaw = competitionIndexJsonLd("fr");
+  const hubRaw = competitionHubJsonLd("en", worlds);
+
+  expect(indexRaw).not.toContain("<");
+  expect(hubRaw).not.toContain("<");
+
+  const indexGraph = JSON.parse(indexRaw)["@graph"];
+  const hubGraph = JSON.parse(hubRaw)["@graph"];
+
+  expect(indexGraph.map((n: { "@type": string }) => n["@type"])).toEqual(["WebPage", "BreadcrumbList"]);
+  expect(hubGraph.map((n: { "@type": string }) => n["@type"])).toEqual(["WebPage", "BreadcrumbList"]);
+  expect(hubGraph[1].itemListElement).toHaveLength(3);
+  expect(hubGraph[1].itemListElement[2].item).toBe(`https://askfarsight.com${competitionPath("en", "worlds")}`);
+});
+
+test("expandPagePaths expands prerendered dynamic routes and rejects unexpanded dynamic routes", () => {
+  const routes = {
+    "/(fr)/page": "/",
+    "/(fr)/competitions/page": "/competitions",
+    "/(fr)/competitions/[slug]/page": "/competitions/[slug]",
+    "/en/competitions/[slug]/page": "/en/competitions/[slug]",
+    "/api/ask/route": "/api/ask",
+    "/_not-found/page": "/_not-found",
+  };
+
+  const prerenderRoutes = {
+    "/": { srcRoute: "/" },
+    "/competitions/worlds": { srcRoute: "/competitions/[slug]" },
+    "/competitions/lpl": { srcRoute: "/competitions/[slug]" },
+    "/en/competitions/worlds": { srcRoute: "/en/competitions/[slug]" },
+  };
+
+  expect(expandPagePaths(routes, prerenderRoutes)).toEqual([
+    "/",
+    "/competitions",
+    "/competitions/lpl",
+    "/competitions/worlds",
+    "/en/competitions/worlds",
+  ]);
+
+  expect(() => expandPagePaths({ "/(fr)/competitions/[slug]/page": "/competitions/[slug]" }, {})).toThrow(
+    "has no prerendered paths",
+  );
+});

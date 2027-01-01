@@ -11,15 +11,49 @@ const ANSWER_LINKS = [
   { home: "/en", link: "/en?q=Faker%20at%20Worlds" },
 ];
 
-const UNMATCHED = "/no-such-page";
+const UNMATCHED = ["/no-such-page", "/competitions/no-such-competition", "/en/competitions/no-such-competition"];
 const PREVIEW_TAGS = ["og:title", "og:description", "og:image", "twitter:title", "twitter:description", "twitter:image"];
+const DYNAMIC_SEGMENT = /\[[^\]]+\]/;
 
 const Routes = z.record(z.string(), z.string());
 
+const PrerenderManifest = z.object({
+  routes: z.record(z.string(), z.object({ srcRoute: z.string().nullable().optional() })),
+});
+
+export function expandPagePaths(
+  routes: Record<string, string>,
+  prerenderRoutes: Record<string, { srcRoute?: string | null }>,
+): string[] {
+  const paths: string[] = [];
+
+  for (const path of Object.values(routes)) {
+    if (path.startsWith("/api/") || path.startsWith("/_")) continue;
+
+    if (!DYNAMIC_SEGMENT.test(path)) {
+      paths.push(path);
+      continue;
+    }
+
+    const concrete = Object.entries(prerenderRoutes).flatMap(([concretePath, meta]) =>
+      meta.srcRoute === path ? [concretePath] : [],
+    );
+
+    if (!concrete.length) {
+      throw new Error(`pages-without-db: dynamic route ${path} has no prerendered paths in prerender-manifest.json`);
+    }
+
+    paths.push(...concrete);
+  }
+
+  return [...new Set(paths)].sort();
+}
+
 function pagePaths(): string[] {
   const routes = Routes.parse(JSON.parse(readFileSync(resolve(ROOT, ".next/app-path-routes-manifest.json"), "utf8")));
+  const prerender = PrerenderManifest.parse(JSON.parse(readFileSync(resolve(ROOT, ".next/prerender-manifest.json"), "utf8")));
 
-  return Object.values(routes).filter((path) => !path.startsWith("/api/") && !path.startsWith("/_"));
+  return expandPagePaths(routes, prerender.routes);
 }
 
 function freePort(): number {
@@ -59,48 +93,54 @@ function previewTags(html: string): Record<string, string | null> {
   return Object.fromEntries(PREVIEW_TAGS.map((name) => [name, content(name)]));
 }
 
-const port = freePort();
+async function main() {
+  const port = freePort();
 
-const server = spawn(["bunx", "--no-install", "next", "start", "-p", String(port), "-H", "127.0.0.1"], {
-  cwd: ROOT,
-  env: { ...process.env, DATABASE_URL: "", DATABASE_DRIVER: "", NEXT_TELEMETRY_DISABLED: "1" },
-  stdout: "pipe",
-  stderr: "pipe",
-});
+  const server = spawn(["bunx", "--no-install", "next", "start", "-p", String(port), "-H", "127.0.0.1"], {
+    cwd: ROOT,
+    env: { ...process.env, DATABASE_URL: "", DATABASE_DRIVER: "", NEXT_TELEMETRY_DISABLED: "1" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
 
-const failures: string[] = [];
-const get = (path: string, agent: string) => fetch(`http://127.0.0.1:${port}${path}`, { headers: { "user-agent": agent }, redirect: "manual" });
+  const failures: string[] = [];
+  const get = (path: string, agent: string) => fetch(`http://127.0.0.1:${port}${path}`, { headers: { "user-agent": agent }, redirect: "manual" });
+  const unmatchedSet = new Set(UNMATCHED);
 
-try {
-  await ready(server);
+  try {
+    await ready(server);
+    const pages = pagePaths();
 
-  for (const path of [...pagePaths(), ...ANSWER_LINKS.map((a) => a.link), UNMATCHED]) {
-    for (const agent of [CRAWLER, "Mozilla/5.0"]) {
-      const res = await get(path, agent);
-      const expected = path === UNMATCHED ? 404 : 200;
+    for (const path of [...pages, ...ANSWER_LINKS.map((a) => a.link), ...UNMATCHED]) {
+      for (const agent of [CRAWLER, "Mozilla/5.0"]) {
+        const res = await get(path, agent);
+        const expected = unmatchedSet.has(path) ? 404 : 200;
 
-      if (res.status !== expected) failures.push(`${path} (${agent === CRAWLER ? "Google-InspectionTool" : "browser"}): HTTP ${res.status}, expected ${expected}`);
+        if (res.status !== expected) failures.push(`${path} (${agent === CRAWLER ? "Google-InspectionTool" : "browser"}): HTTP ${res.status}, expected ${expected}`);
+      }
     }
-  }
 
-  for (const { home, link } of ANSWER_LINKS) {
-    const [own, linked] = await Promise.all([home, link].map(async (path) => previewTags(await (await get(path, CRAWLER)).text())));
+    for (const { home, link } of ANSWER_LINKS) {
+      const [own, linked] = await Promise.all([home, link].map(async (path) => previewTags(await (await get(path, CRAWLER)).text())));
 
-    for (const name of PREVIEW_TAGS)
-      if (!own![name] || own![name] !== linked![name])
-        failures.push(`${link}: ${name} is ${JSON.stringify(linked![name])}, the home page's is ${JSON.stringify(own![name])}`);
+      for (const name of PREVIEW_TAGS)
+        if (!own![name] || own![name] !== linked![name])
+          failures.push(`${link}: ${name} is ${JSON.stringify(linked![name])}, the home page's is ${JSON.stringify(own![name])}`);
+    }
+
+    if (failures.length) {
+      console.error(
+        `pages-without-db: ${failures.length} problem(s) without a reachable database. A page must not open it while it renders ` +
+          "(read figures in next.config.ts, as HOW_FACTS), and an answer link keeps the home page's preview (AGENTS.md, Pages and the database):\n" +
+          failures.map((f) => `  - ${f}`).join("\n"),
+      );
+      process.exit(1);
+    }
+
+    console.log(`pages-without-db: ${pages.length} pages answer without a reachable database, for a crawler and a browser, and answer links keep the home preview`);
+  } finally {
+    server.kill();
   }
-} finally {
-  server.kill();
 }
 
-if (failures.length) {
-  console.error(
-    `pages-without-db: ${failures.length} problem(s) without a reachable database. A page must not open it while it renders ` +
-      "(read figures in next.config.ts, as HOW_FACTS), and an answer link keeps the home page's preview (AGENTS.md, Pages and the database):\n" +
-      failures.map((f) => `  - ${f}`).join("\n"),
-  );
-  process.exit(1);
-}
-
-console.log("pages-without-db: every page answers without a reachable database, for a crawler and a browser, and answer links keep the home preview");
+if (import.meta.main) await main();
