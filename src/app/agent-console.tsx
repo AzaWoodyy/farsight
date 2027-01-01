@@ -3,7 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { type AgentUIMessage, type Answer, QUESTION_MAX_LENGTH, STEPS, type StepName, type StepPart, type TraceStatus } from "@/lib/agent/types";
 import type { ChatControls, ChatState } from "./chat-engine";
-import { HOME, IDLE, isRunning, screenAfter } from "./console-screen";
+import { IDLE, initialScreen, isRunning, screenAfter } from "./console-screen";
 import { AskContext } from "./ask-link";
 import { HOME_EVENT } from "./home-link";
 import { LocaleProvider, useLocale, useUi } from "./i18n/locale-context";
@@ -33,7 +33,9 @@ const STATUS: Record<TraceStatus, { mark: string; cls: string }> = {
   fix: { mark: "~>", cls: "text-fix" },
 };
 
-type HomeParts = { proof: ReactNode; coverage: ReactNode; below: ReactNode };
+export type InitialAnswer = { question: string; answer: Answer; steps: StepPart[]; view: ReactNode };
+
+type HomeParts = { proof: ReactNode; coverage: ReactNode; below: ReactNode; initial?: InitialAnswer };
 
 export function AgentConsole({ locale, ...home }: { locale: Locale } & HomeParts) {
   return (
@@ -43,14 +45,14 @@ export function AgentConsole({ locale, ...home }: { locale: Locale } & HomeParts
   );
 }
 
-function Console({ proof, coverage, below }: HomeParts) {
+function Console({ proof, coverage, below, initial }: HomeParts) {
   const ui = useUi();
   const locale = useLocale();
   const form = useRef<HTMLFormElement>(null);
   const sessionId = useRef<string | null>(null);
 
   const chat = useRef<ChatControls>(null);
-  const [screen, dispatch] = useReducer(screenAfter, HOME);
+  const [screen, dispatch] = useReducer(screenAfter, initial, initialScreen);
   const first = screen.kind === "home" ? null : screen.question;
   const { messages, status, error } = screen.kind === "question" ? screen.chat : IDLE;
   const onChatChange = useCallback((state: ChatState) => dispatch({ type: "chat_changed", chat: state }), []);
@@ -184,11 +186,12 @@ function Console({ proof, coverage, below }: HomeParts) {
     if (part.type === "data-trace") trace = part.data;
   }
 
-  const traceBelow = answer != null && modules != null && !running && steps.size > 0;
+  const seeded = initial != null && answer === initial.answer;
+  const traceBelow = answer != null && (modules != null || seeded) && !running && steps.size > 0;
   const askedText = asked ? asked.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ") : first && messages.length === 0 ? first.text : undefined;
 
   return (
-    <section data-console>
+    <section data-console data-initial={initial ? "" : undefined}>
       {first && modules && <modules.chat.ChatEngine controls={chat} onChange={onChatChange} first={first} />}
       {askedText && <h1 className="sr-only">{askedText}</h1>}
       <div className={askedText ? undefined : "mt-8 grid items-start gap-x-10 gap-y-10 sm:mt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"}>
@@ -287,7 +290,7 @@ function Console({ proof, coverage, below }: HomeParts) {
               </button>
             </div>
           )}
-          {answer && modules && <modules.views.AnswerView answer={answer} onAsk={ask} />}
+          {answer && (seeded ? <AskContext value={ask}>{initial.view}</AskContext> : modules && <modules.views.AnswerView answer={answer} onAsk={ask} />)}
           {traceBelow && <HowIFoundIt steps={steps} running={false} />}
           {answer && trace && modules && <modules.views.Feedback key={trace.traceId} traceId={trace.traceId} token={trace.token} />}
         </div>

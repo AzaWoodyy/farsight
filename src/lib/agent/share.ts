@@ -2,7 +2,7 @@ import { z } from "zod";
 import { championSortKey, detectChampionRanking, formatChampionValue, RANK_COLUMN } from "../champions";
 import { DEFAULT_LOCALE, type Locale, numberFormat } from "../locale";
 import { rulesOnly, runAgent } from "./run";
-import type { Answer, TableCell } from "./types";
+import type { Answer, StepName, StepPart, TableCell } from "./types";
 
 export type ShareCard = {
   title: string;
@@ -111,43 +111,75 @@ export function cardOf(answer: Answer, locale: Locale = DEFAULT_LOCALE): ShareCa
   return card;
 }
 
-type Remembered = { at: number; card: Promise<ShareCard | null> };
+export type SharedAnswer = {
+  answer: Answer;
+  card: ShareCard;
+  steps: StepPart[];
+};
 
-const cards = new Map<string, Remembered>();
+type Remembered<T> = { at: number; value: Promise<T | null> };
+
+const cards = new Map<string, Remembered<ShareCard>>();
+const shared = new Map<string, Remembered<SharedAnswer>>();
 
 const CARD_TTL_MS = 5 * 60 * 1_000;
 const MAX_CARDS = 500;
 
-export function rememberCard(key: string, compute: () => Promise<ShareCard | null>, now = Date.now()): Promise<ShareCard | null> {
-  const known = cards.get(key);
+function remember<T>(cache: Map<string, Remembered<T>>, key: string, compute: () => Promise<T | null>, now = Date.now()): Promise<T | null> {
+  const known = cache.get(key);
 
-  if (known && now - known.at < CARD_TTL_MS) return known.card;
+  if (known && now - known.at < CARD_TTL_MS) return known.value;
 
-  if (known) cards.delete(key);
+  if (known) cache.delete(key);
 
-  if (cards.size >= MAX_CARDS) {
-    const oldest = cards.keys().next().value;
+  if (cache.size >= MAX_CARDS) {
+    const oldest = cache.keys().next().value;
 
-    if (oldest !== undefined) cards.delete(oldest);
+    if (oldest !== undefined) cache.delete(oldest);
   }
 
-  const entry: Remembered = { at: now, card: Promise.resolve(null) };
-  entry.card = compute().catch(() => {
-    if (cards.get(key) === entry) cards.delete(key);
+  const entry: Remembered<T> = { at: now, value: Promise.resolve(null) };
+  entry.value = compute().catch(() => {
+    if (cache.get(key) === entry) cache.delete(key);
 
     return null;
   });
-  cards.set(key, entry);
+  cache.set(key, entry);
 
-  return entry.card;
+  return entry.value;
+}
+
+export function rememberCard(key: string, compute: () => Promise<ShareCard | null>, now = Date.now()): Promise<ShareCard | null> {
+  return remember(cards, key, compute, now);
 }
 
 export function clearShareCards() {
   cards.clear();
+  shared.clear();
+}
+
+export function shareAnswer(question: string, locale: Locale = DEFAULT_LOCALE): Promise<SharedAnswer | null> {
+  return remember(shared, `${locale}\n${question}`, async () => {
+    const steps = new Map<StepName, StepPart>();
+
+    const answer = await rulesOnly(() =>
+      runAgent(
+        question,
+        (event) => {
+          if (event.type === "step") steps.set(event.part.step, event.part);
+        },
+        undefined,
+        undefined,
+        locale,
+      ),
+    );
+
+    const card = cardOf(answer, locale);
+
+    return card ? { answer, card, steps: [...steps.values()] } : null;
+  });
 }
 
 export function shareCard(question: string, locale: Locale = DEFAULT_LOCALE): Promise<ShareCard | null> {
-  return rememberCard(`${locale}\n${question}`, async () =>
-    cardOf(await rulesOnly(() => runAgent(question, () => {}, undefined, undefined, locale)), locale),
-  );
+  return shareAnswer(question, locale).then((result) => result?.card ?? null);
 }
