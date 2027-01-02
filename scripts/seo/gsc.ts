@@ -6,7 +6,7 @@ export const GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GSC_SCOPES = ["overall", "generativeAi"] as const;
 export const GSC_COMPARED_DIMENSIONS = ["page", "country", "device"] as const;
 
-export const GSC_DIMENSIONS = [...GSC_COMPARED_DIMENSIONS, "date"] as const;
+export const GSC_DIMENSIONS = [...GSC_COMPARED_DIMENSIONS, "query", "date"] as const;
 
 export type GscScope = (typeof GSC_SCOPES)[number];
 
@@ -88,6 +88,8 @@ export type GscDailyRow = {
 
 export type GscBreakdowns = Record<GscComparedDimension, GscDimensionRow[]> & { date: GscDailyRow[] };
 
+export type GscOverallBreakdowns = GscBreakdowns & { query: GscDimensionRow[] };
+
 export type GscAiShare = {
   currentClicksPct: number | null;
   currentImpressionsPct: number | null;
@@ -114,7 +116,7 @@ export type GscSection =
       regularDerived: GscPeriodComparison;
       aiShare: GscAiShare;
       breakdowns: {
-        overall: GscBreakdowns;
+        overall: GscOverallBreakdowns;
         generativeAi: GscBreakdowns;
       };
     };
@@ -123,6 +125,7 @@ const DAY_MS = 86_400_000;
 
 const DIMENSION_LIMITS: Record<GscDimension, number> = {
   page: 250,
+  query: 250,
   country: 50,
   device: 10,
   date: 100,
@@ -331,7 +334,7 @@ export function buildGscSummary(
   overallPrevious: GscResponse,
   aiCurrent: GscResponse,
   aiPrevious: GscResponse,
-  overallBreakdowns: GscBreakdowns,
+  overallBreakdowns: GscOverallBreakdowns,
   aiBreakdowns: GscBreakdowns,
 ): Extract<GscSection, { status: "ok" }> {
   const overall = comparePeriods(metricsFromResponse(overallCurrent, true), metricsFromResponse(overallPrevious, true));
@@ -457,7 +460,7 @@ export async function fetchGscSection(
       queryGsc(credentials.siteUrl, token, gscQueryBody(windows.previous, "generativeAi", [], 1), fetchImpl),
     ]);
 
-    const overallBreakdowns = emptyBreakdowns();
+    const overallBreakdowns: GscOverallBreakdowns = { ...emptyBreakdowns(), query: [] };
     const aiBreakdowns = emptyBreakdowns();
     const hasAi = aiCurrent.rows.length > 0 || aiPrevious.rows.length > 0;
 
@@ -480,6 +483,13 @@ export async function fetchGscSection(
         aiBreakdowns[dimension] = compareDimensionRows(curAi, prevAi, false);
       }
     }
+
+    const [curQueries, prevQueries] = await Promise.all([
+      queryGsc(credentials.siteUrl, token, gscQueryBody(windows.current, "overall", ["query"], DIMENSION_LIMITS.query), fetchImpl),
+      queryGsc(credentials.siteUrl, token, gscQueryBody(windows.previous, "overall", ["query"], DIMENSION_LIMITS.query), fetchImpl),
+    ]);
+
+    overallBreakdowns.query = compareDimensionRows(curQueries, prevQueries, true);
 
     const dateRowLimit = Math.min(25_000, Math.max(DIMENSION_LIMITS.date, windows.days));
 

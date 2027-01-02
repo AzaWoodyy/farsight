@@ -12,7 +12,7 @@ This repository is public.
 - Reports are written outside the repository in `~/.farsight/seo/` (`0700` directory, `0600` files, created with `wx` so existing files or symlinks are never overwritten).
 - Passing `--out` inside any git repository is refused unless `git check-ignore` ignores every output file.
 - Never commit traffic counts, click or impression totals, visitor questions, trace IDs, session IDs, secrets, or private dashboard URLs. Keep them in `~/.farsight/seo/`.
-- Neither script prints secrets, raw visitor questions, Bing search queries, or traffic numbers to stdout. Stdout prints only compact status lines and structural counts.
+- Neither script prints secrets, raw visitor questions, Search Console or Bing search queries, or traffic numbers to stdout. Stdout prints only compact status lines and structural counts.
 - Public change notes belong in [seo-log.md](seo-log.md).
 
 ## Capture a manual baseline first
@@ -53,7 +53,7 @@ For a quick one-off run, you can set `GSC_ACCESS_TOKEN=...` instead of the refre
 Reading the Google Search Console numbers:
 
 - `overall` already includes `generativeAi`. Never add them together. The report computes regular search as `overall - generativeAi` (clamped at 0).
-- Google omits average position and the `query` dimension under `scope: "generativeAi"`. The script queries only `page`, `country`, `device`, and `date`.
+- Under `scope: "overall"`, the script queries `page`, `query`, `country`, `device`, and `date` (including a page-2 query filter for positions 10–20 in the private markdown report). Google omits average position and the `query` dimension under `scope: "generativeAi"`, so the script queries only `page`, `country`, `device`, and `date` there.
 - When generative AI impressions are below Google's reporting threshold, Google returns empty rows. The script marks the section as empty and skips AI dimension calls.
 
 ### Bing Webmaster Tools (optional)
