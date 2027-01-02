@@ -11,6 +11,7 @@ type RawCompetitionSpec = {
   readonly hasRiotData: boolean;
   readonly wikiPage: string;
   readonly name: Record<Locale, string>;
+  readonly heading: Record<Locale, string>;
   readonly subtitle: Record<Locale, string>;
   readonly metaTitle: Record<Locale, string>;
   readonly metaDescription: Record<Locale, string>;
@@ -33,6 +34,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "World Championship",
     name: { fr: "Worlds — Championnat du monde LoL", en: "Worlds — League of Legends World Championship" },
+    heading: { fr: "Worlds LoL : palmarès, méta et records", en: "LoL Worlds: winners, meta and records" },
     subtitle: {
       fr: "Le championnat du monde annuel de League of Legends : palmarès, méta des champions, records et données Riot depuis 2011.",
       en: "The annual League of Legends World Championship: title history, champion meta, single-game records and Riot data since 2011.",
@@ -51,6 +53,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "Mid-Season Invitational",
     name: { fr: "MSI — Mid-Season Invitational", en: "MSI — Mid-Season Invitational" },
+    heading: { fr: "MSI LoL : palmarès, méta et records", en: "LoL MSI: winners, meta and records" },
     subtitle: {
       fr: "Le tournoi international de mi-saison réunissant les meilleures équipes de chaque région depuis 2015.",
       en: "The mid-season international tournament bringing together the top teams from every region since 2015.",
@@ -69,6 +72,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "First Stand",
     name: { fr: "First Stand — Tournoi d'ouverture LoL", en: "First Stand — Opening international LoL" },
+    heading: { fr: "First Stand LoL : palmarès, méta et records", en: "LoL First Stand: winners, meta and records" },
     subtitle: {
       fr: "Le premier tournoi international de la saison League of Legends, disputé depuis 2025.",
       en: "The opening international tournament of the League of Legends esports calendar, held since 2025.",
@@ -87,6 +91,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "Esports World Cup",
     name: { fr: "EWC — Esports World Cup LoL", en: "EWC — Esports World Cup LoL" },
+    heading: { fr: "Esports World Cup LoL : palmarès, méta et records", en: "LoL Esports World Cup: winners, meta and records" },
     subtitle: {
       fr: "Le tournoi international estival de Riyad sur League of Legends : palmarès, méta, records et données Riot depuis 2024.",
       en: "The summer international League of Legends tournament in Riyadh: winners, meta, records and Riot data since 2024.",
@@ -105,6 +110,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "LCK",
     name: { fr: "LCK — Corée du Sud (inclut OGN Champions)", en: "LCK — Korea (includes OGN Champions)" },
+    heading: { fr: "LCK (LoL Corée) : palmarès, méta et records", en: "LCK (Korean LoL): winners, meta and records" },
     subtitle: {
       fr: "La ligue majeure coréenne de League of Legends, incluant l'ère OGN The Champions (2012–2015) et la LCK depuis 2016.",
       en: "Korea's premier League of Legends league, spanning both the OGN The Champions era (2012–2015) and LCK since 2016.",
@@ -123,6 +129,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "LEC",
     name: { fr: "LEC — Europe / EMEA (inclut EU LCS)", en: "LEC — Europe / EMEA (includes EU LCS)" },
+    heading: { fr: "LEC (LoL Europe / EMEA) : palmarès, méta et records", en: "LEC (European LoL): winners, meta and records" },
     subtitle: {
       fr: "La ligue majeure européenne et EMEA de League of Legends, regroupant l'EU LCS (2013–2018) et le LEC depuis 2019.",
       en: "The premier European and EMEA League of Legends league, combining EU LCS (2013–2018) and LEC since 2019.",
@@ -141,6 +148,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: false,
     wikiPage: "LPL",
     name: { fr: "LPL — Chine", en: "LPL — China" },
+    heading: { fr: "LPL (LoL Chine) : palmarès, méta et records", en: "LPL (Chinese LoL): winners, meta and records" },
     subtitle: {
       fr: "La ligue majeure chinoise de League of Legends : résultats, drafts, palmarès et feuilles de match complets depuis 2013, sans fichiers Riot in-game.",
       en: "China's premier League of Legends league: full results, drafts, standings and scoreboards since 2013, without Riot in-game JSON files.",
@@ -159,6 +167,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "LCS",
     name: { fr: "LCS — Amérique du Nord (inclut NA LCS)", en: "LCS — North America (includes NA LCS)" },
+    heading: { fr: "LCS (LoL Amérique du Nord) : palmarès, méta et records", en: "LCS (North American LoL): winners, meta and records" },
     subtitle: {
       fr: "La ligue majeure nord-américaine de League of Legends, regroupant la NA LCS (2013–2018) et la LCS depuis 2019.",
       en: "North America's premier League of Legends league, spanning NA LCS (2013–2018) and LCS since 2019.",
@@ -177,6 +186,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "LFL",
     name: { fr: "LFL — La Ligue Française", en: "LFL — La Ligue Française" },
+    heading: { fr: "LFL (La Ligue Française de LoL) : palmarès, méta et records", en: "LFL (French LoL): winners, meta and records" },
     subtitle: {
       fr: "La première division française de League of Legends : palmarès, méta des champions, records et données Riot depuis 2019.",
       en: "France's top national League of Legends league: title history, champion meta, single-game records and Riot data since 2019.",
@@ -195,6 +205,7 @@ const RAW_COMPETITIONS = [
     hasRiotData: true,
     wikiPage: "EMEA Masters",
     name: { fr: "EMEA Masters (inclut EU Masters)", en: "EMEA Masters (includes EU Masters)" },
+    heading: { fr: "EMEA Masters LoL : palmarès, méta et records", en: "LoL EMEA Masters: winners, meta and records" },
     subtitle: {
       fr: "La coupe internationale des ligues régionales EMEA de League of Legends, regroupant les EU Masters (2018–2022) et les EMEA Masters depuis 2023.",
       en: "The international cup of EMEA regional League of Legends leagues, combining EU Masters (2018–2022) and EMEA Masters since 2023.",

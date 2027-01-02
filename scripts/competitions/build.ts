@@ -16,7 +16,8 @@ import { renamedTeams } from "../../src/lib/agent/understand";
 const OUT_DIR = resolve(import.meta.dirname, "../../src/app/competitions/.generated");
 const COMPETITION_STAGES = "'main_event', 'play_in', 'season', 'playoffs'";
 const META_SEASON_MIN_GAMES = 40;
-const STANDINGS_LIMIT = 12;
+const RECENT_STANDINGS_SOURCES = 12;
+const BEST_WINRATE_MIN_PICKS = 10;
 const CHAMPIONS_LIMIT = 10;
 const RECORDS_LIMIT = 8;
 const SOURCES_LIMIT = 35;
@@ -91,24 +92,27 @@ export function parseChampionRow(answer: Answer, row: TableCell[], fallbackRank:
   };
 }
 
-export function highlightOf(answer: Answer): ChampionHighlight | null {
+export function highlightOf(answer: Answer, minPicks = 0): ChampionHighlight | null {
   if (columnIndex(answer, "champion") < 0) {
     throw new Error(`competitions:build: missing "champion" column (${answer.meta.route})`);
   }
 
-  const row = answer.table?.rows[0];
+  for (const row of answer.table?.rows ?? []) {
+    const parsed = parseChampionRow(answer, row, 1);
 
-  if (!row) return null;
-  const parsed = parseChampionRow(answer, row, 1);
+    if (parsed.picks < minPicks) continue;
 
-  return {
-    champion: parsed.champion,
-    icon: parsed.icon,
-    picks: parsed.picks,
-    bans: parsed.bans,
-    presence: parsed.presence,
-    winrate: parsed.winrate,
-  };
+    return {
+      champion: parsed.champion,
+      icon: parsed.icon,
+      picks: parsed.picks,
+      bans: parsed.bans,
+      presence: parsed.presence,
+      winrate: parsed.winrate,
+    };
+  }
+
+  return null;
 }
 
 const isReferenceSource = (source: Source) =>
@@ -373,7 +377,7 @@ async function buildHub(
     ask(`Most contested champions ${inEn}${metaScopeEn}`, "en"),
     ask(`Champions les plus joués ${inFr}${metaScopeFr}`, "fr"),
     ask(`Champions les plus bannis ${inFr}${metaScopeFr}`, "fr"),
-    ask(`Champions avec le meilleur winrate ${inFr}${metaScopeFr}`, "fr"),
+    ask(`Champions avec le meilleur winrate ${inFr}${metaScopeFr} minimum ${BEST_WINRATE_MIN_PICKS} picks`, "fr"),
     ask(`Record de kills en une partie ${inFr}${sinceFr}`, "fr"),
     ask(`Most kills in a single game ${inEn}${sinceEn}`, "en"),
     ingameGames > 0 ? ask(`Âmes du dragon ${inFr}${sinceFr}`, "fr") : Promise.resolve(null),
@@ -407,7 +411,7 @@ async function buildHub(
 
   const leaders = countFranchiseTitles(rawEditions, franchises, standingsFr.icons, standingsFr.iconTones);
   const latestWithWinner = [...rawEditions].reverse().find((e) => e.winner && e.winner !== "—");
-  const editions = [...rawEditions].reverse().slice(0, STANDINGS_LIMIT);
+  const editions = [...rawEditions].reverse();
   const standingsText = standingsSummary(spec.short, rawEditions, leaders, latestWithWinner?.winner ?? null);
 
   const championRows = (presenceFr.table?.rows ?? [])
@@ -461,8 +465,8 @@ async function buildHub(
       : null;
 
   const questions = curatedQuestions(spec, metaSeason);
-  const shownStandingsSources = standingsFr.sources.slice(-STANDINGS_LIMIT);
-  const olderStandingsSources = standingsFr.sources.slice(0, -STANDINGS_LIMIT).reverse();
+  const shownStandingsSources = standingsFr.sources.slice(-RECENT_STANDINGS_SOURCES);
+  const olderStandingsSources = standingsFr.sources.slice(0, -RECENT_STANDINGS_SOURCES).reverse();
 
   const sources = dedupeSources(
     spec,
@@ -488,7 +492,7 @@ async function buildHub(
       summary: { fr: presenceFr.summary, en: presenceEn.summary },
       mostPicked: highlightOf(mostPickedFr),
       mostBanned: highlightOf(mostBannedFr),
-      bestWinrate: highlightOf(bestWinrateFr),
+      bestWinrate: highlightOf(bestWinrateFr, BEST_WINRATE_MIN_PICKS),
       rows: championRows,
     },
     records: {

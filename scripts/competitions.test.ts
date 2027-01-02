@@ -48,6 +48,7 @@ test("curated competition catalog stays bounded, unique, and mapped to real leag
     }
 
     for (const locale of LOCALES) {
+      expect(spec.heading[locale]).toContain("LoL");
       expect(spec.metaTitle[locale].length).toBeGreaterThan(10);
       expect(spec.metaDescription[locale].length).toBeLessThan(150);
       expect(curatedQuestions(spec, 2026)[locale]).toHaveLength(5);
@@ -402,6 +403,27 @@ test("champion answer guards reject wrong routes and missing champion columns", 
     presence: 60,
     winrate: 54.8,
   });
+
+  const thinThenQualified = stubAnswer({
+    table: {
+      columns: ["rank", "champion", "picks", "bans", "presence", "winrate", "kda"],
+      rows: [
+        [1, "Gwen", 3, 2, 5.1, 100, 6.2],
+        [2, "Orianna", 14, 10, 24.5, 71.4, 4.8],
+      ],
+    },
+    icons: { Gwen: "gwen.png", Orianna: "orianna.png" },
+  });
+
+  expect(highlightOf(thinThenQualified, 10)).toEqual({
+    champion: "Orianna",
+    icon: "orianna.png",
+    picks: 14,
+    bans: 10,
+    presence: 24.5,
+    winrate: 71.4,
+  });
+  expect(highlightOf(thinThenQualified, 20)).toBeNull();
 
   const emptyValid = stubAnswer({ table: { columns: ["rank", "champion", "picks", "bans", "presence", "winrate", "kda"], rows: [] } });
 
