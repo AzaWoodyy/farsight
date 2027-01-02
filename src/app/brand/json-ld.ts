@@ -159,7 +159,7 @@ export type PageJsonLdInput = {
 const pageJsonLd = ({ locale, page, title, description, datePublished, dateModified, article = false }: PageJsonLdInput) => {
   const url = absoluteUrl(PATHS[page][locale]);
   const homeUrl = absoluteUrl(PATHS.home[locale]);
-  const imageUrl = absoluteUrl(locale === "fr" ? "/opengraph-image" : "/en/opengraph-image");
+  const imageUrl = absoluteUrl("/en/opengraph-image");
 
   const webPage = {
     "@type": "WebPage",

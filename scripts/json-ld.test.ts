@@ -177,7 +177,7 @@ test("compare and study JSON-LD link nodes, omit unset dateModified and escape <
     expect(article?.["@id"]).toBe(`${studyUrl}#article`);
     expect(article?.headline).toBe("Study <title>");
     expect(article?.url).toBe(studyUrl);
-    expect(article?.image).toBe(absoluteUrl(locale === "fr" ? "/opengraph-image" : "/en/opengraph-image"));
+    expect(article?.image).toBe(absoluteUrl("/en/opengraph-image"));
     expect(article?.datePublished).toBe("2027-01-01");
     expect(article?.inLanguage).toBe(locale);
     expect(article?.mainEntityOfPage).toEqual({ "@id": `${studyUrl}#webpage` });

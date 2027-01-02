@@ -45,7 +45,7 @@ const SideRow = z.object({
   avg_length_s: z.number().nullable(),
 });
 
-const SeasonRow = z.object({ year: z.number() });
+const SeasonRow = z.object({ year: z.number(), games: z.number() });
 
 const BuiltRow = z.object({ finished_at: z.string().nullable() });
 
@@ -91,6 +91,8 @@ export function parseChampionRow(answer: Answer, row: TableCell[], fallbackRank:
     kda: asNumber(row[idx("kda")]),
   };
 }
+
+export const bestWinrateMinPicks = (games: number): number => Math.max(BEST_WINRATE_MIN_PICKS, Math.ceil(games / 50));
 
 export function highlightOf(answer: Answer, minPicks = 0): ChampionHighlight | null {
   if (columnIndex(answer, "champion") < 0) {
@@ -295,7 +297,7 @@ export async function queryCompetitionCoverage(db: Db, spec: Pick<CompetitionSpe
     selectOne(
       db,
       SeasonRow,
-      `SELECT year FROM v_games
+      `SELECT year, COUNT(*)::integer AS games FROM v_games
        WHERE league IN (${placeholders}) AND stage IN (${COMPETITION_STAGES})
        GROUP BY year HAVING COUNT(*) >= ${META_SEASON_MIN_GAMES}
        ORDER BY year DESC LIMIT 1`,
@@ -322,6 +324,7 @@ export async function queryCompetitionCoverage(db: Db, spec: Pick<CompetitionSpe
   const firstIngameYear = ingameYears.length ? Math.min(...ingameYears) : null;
   const mainStageGames = sideRow?.games ?? 0;
   const metaSeason = mainStageGames > 120 ? (latestSeasonRow?.year ?? null) : null;
+  const metaGames = metaSeason ? (latestSeasonRow?.games ?? mainStageGames) : mainStageGames;
 
   return {
     coverage: {
@@ -338,6 +341,7 @@ export async function queryCompetitionCoverage(db: Db, spec: Pick<CompetitionSpe
       members,
     },
     metaSeason,
+    metaGames,
   };
 }
 
@@ -347,8 +351,9 @@ async function buildHub(
   releaseDay: string | null,
   franchises: { team: string; members: string[] }[],
 ): Promise<{ hub: CompetitionHub; indexEntry: CompetitionIndexEntry }> {
-  const { coverage, metaSeason } = await queryCompetitionCoverage(db, spec);
+  const { coverage, metaSeason, metaGames } = await queryCompetitionCoverage(db, spec);
   const { yearFrom, yearTo, games, ingameGames } = coverage;
+  const bestWinrateMin = bestWinrateMinPicks(metaGames);
 
   const sinceFr = spec.members.length > 1 ? " depuis 2011" : "";
   const sinceEn = spec.members.length > 1 ? " since 2011" : "";
@@ -377,7 +382,7 @@ async function buildHub(
     ask(`Most contested champions ${inEn}${metaScopeEn}`, "en"),
     ask(`Champions les plus joués ${inFr}${metaScopeFr}`, "fr"),
     ask(`Champions les plus bannis ${inFr}${metaScopeFr}`, "fr"),
-    ask(`Champions avec le meilleur winrate ${inFr}${metaScopeFr} minimum ${BEST_WINRATE_MIN_PICKS} picks`, "fr"),
+    ask(`Champions avec le meilleur winrate ${inFr}${metaScopeFr} minimum ${bestWinrateMin} picks`, "fr"),
     ask(`Record de kills en une partie ${inFr}${sinceFr}`, "fr"),
     ask(`Most kills in a single game ${inEn}${sinceEn}`, "en"),
     ingameGames > 0 ? ask(`Âmes du dragon ${inFr}${sinceFr}`, "fr") : Promise.resolve(null),
@@ -492,7 +497,7 @@ async function buildHub(
       summary: { fr: presenceFr.summary, en: presenceEn.summary },
       mostPicked: highlightOf(mostPickedFr),
       mostBanned: highlightOf(mostBannedFr),
-      bestWinrate: highlightOf(bestWinrateFr, BEST_WINRATE_MIN_PICKS),
+      bestWinrate: highlightOf(bestWinrateFr, bestWinrateMin),
       rows: championRows,
     },
     records: {
