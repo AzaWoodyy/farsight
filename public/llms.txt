@@ -12,7 +12,7 @@ A question can be placed in the URL: `https://askfarsight.com/?q=<question>` (Fr
 - [Farsight (English)](https://askfarsight.com/en): ask a question in English
 - [How Farsight works](https://askfarsight.com/en/how-it-works): the four steps behind an answer, the data, daily updates and limits
 - [Comment Farsight fonctionne](https://askfarsight.com/comment-ca-marche): the same page in French
-- [Compare LoL esports stat tools](https://askfarsight.com/en/compare): Farsight vs Leaguepedia, gol.gg, Oracle's Elixir and DPM.lol
+- [Compare LoL esports stat tools](https://askfarsight.com/en/compare): Farsight vs Leaguepedia, Liquipedia, gol.gg, Oracle's Elixir, DPM.lol and Bo3.gg
 - [Comparatif des outils de stats LoL](https://askfarsight.com/comparatif): the same comparison in French
 - [Blue side, dragons and gold at 15 minutes: win rates in pro LoL](https://askfarsight.com/en/study): blue vs red side win rates, dragon souls, Elder Dragon, gold leads at 15 min and first objectives
 - [Côté bleu, dragons et or à 15 minutes : les taux de victoire en LoL pro](https://askfarsight.com/etude): the same study in French

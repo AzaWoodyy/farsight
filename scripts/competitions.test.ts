@@ -18,6 +18,7 @@ import { LEAGUES } from "../src/lib/domain/leagues";
 import { LOCALES } from "../src/lib/locale";
 import {
   assertChampionAnswer,
+  bestWinrateMinPicks,
   countFranchiseTitles,
   dedupeSources,
   highlightOf,
@@ -48,6 +49,7 @@ test("curated competition catalog stays bounded, unique, and mapped to real leag
     }
 
     for (const locale of LOCALES) {
+      expect(spec.heading[locale]).toContain("LoL");
       expect(spec.metaTitle[locale].length).toBeGreaterThan(10);
       expect(spec.metaDescription[locale].length).toBeLessThan(150);
       expect(curatedQuestions(spec, 2026)[locale]).toHaveLength(5);
@@ -403,6 +405,31 @@ test("champion answer guards reject wrong routes and missing champion columns", 
     winrate: 54.8,
   });
 
+  const thinThenQualified = stubAnswer({
+    table: {
+      columns: ["rank", "champion", "picks", "bans", "presence", "winrate", "kda"],
+      rows: [
+        [1, "Gwen", 3, 2, 5.1, 100, 6.2],
+        [2, "Orianna", 14, 10, 24.5, 71.4, 4.8],
+      ],
+    },
+    icons: { Gwen: "gwen.png", Orianna: "orianna.png" },
+  });
+
+  expect(highlightOf(thinThenQualified, 10)).toEqual({
+    champion: "Orianna",
+    icon: "orianna.png",
+    picks: 14,
+    bans: 10,
+    presence: 24.5,
+    winrate: 71.4,
+  });
+  expect(highlightOf(thinThenQualified, 20)).toBeNull();
+  expect(bestWinrateMinPicks(98)).toBe(10);
+  expect(bestWinrateMinPicks(482)).toBe(10);
+  expect(bestWinrateMinPicks(501)).toBe(11);
+  expect(bestWinrateMinPicks(675)).toBe(14);
+
   const emptyValid = stubAnswer({ table: { columns: ["rank", "champion", "picks", "bans", "presence", "winrate", "kda"], rows: [] } });
 
   expect(() => assertChampionAnswer(emptyValid, "worlds", "bestWinrateFr")).not.toThrow();
@@ -444,7 +471,7 @@ test("queryCompetitionCoverage filters coverage, seasons, and Riot counts to mai
 
       if (sql.includes("blue_wins")) return [{ games: 2500, blue_wins: 1325, red_wins: 1175, avg_length_s: 1950 }];
 
-      if (sql.includes("HAVING COUNT(*)")) return [{ year: 2026 }];
+      if (sql.includes("HAVING COUNT(*)")) return [{ year: 2026, games: 520 }];
 
       return [];
     },
@@ -478,4 +505,5 @@ test("queryCompetitionCoverage filters coverage, seasons, and Riot counts to mai
     ],
   });
   expect(result.metaSeason).toBe(2026);
+  expect(result.metaGames).toBe(520);
 });

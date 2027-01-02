@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { dateFormat, NO_DATA, numberFormat, percent } from "@/lib/locale";
+import { SITE } from "../brand/site";
 import { competitionHubJsonLd } from "../brand/json-ld";
 import { EntityIcon } from "../entity-icon";
 import { type Locale, PATHS } from "../i18n/locales";
@@ -12,7 +13,8 @@ import type { ChampionHighlight, CompetitionHub } from "./schema";
 
 const COPY = {
   fr: {
-    back: "← Toutes les compétitions",
+    breadcrumbLabel: "Fil d'Ariane",
+    competitions: "Compétitions",
     trailPrefix: "compétitions",
     tocLabel: "Sommaire",
     dated: (day: string) => `Données du ${day}.`,
@@ -58,7 +60,6 @@ const COPY = {
       tournament: "Tournoi",
       winner: "Vainqueur",
       runnerUp: "Finaliste",
-      fullLink: "Voir tout le palmarès dans Farsight →",
     },
     champions: {
       seasonBadge: (season: number, games: string) => `Saison ${season} · ${games} parties`,
@@ -120,7 +121,8 @@ const COPY = {
     },
   },
   en: {
-    back: "← All competitions",
+    breadcrumbLabel: "Breadcrumb",
+    competitions: "Competitions",
     trailPrefix: "competitions",
     tocLabel: "Contents",
     dated: (day: string) => `Data as of ${day}.`,
@@ -166,7 +168,6 @@ const COPY = {
       tournament: "Tournament",
       winner: "Winner",
       runnerUp: "Runner-up",
-      fullLink: "Open full roll of honour in Farsight →",
     },
     champions: {
       seasonBadge: (season: number, games: string) => `${season} season · ${games} games`,
@@ -312,7 +313,6 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
 
   const cell = "border-b border-line px-3 py-2 align-middle";
   const figure = `${cell} text-right tabular-nums whitespace-nowrap`;
-  const standingsQuestion = hub.questions[locale][0];
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 sm:px-6">
@@ -320,12 +320,26 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
       <SiteHeader locale={locale} page="competitions" trail={`${text.trailPrefix} / ${spec.slug}`} switchTo={competitionPaths(spec.slug)} />
       <main id="main" tabIndex={-1} className="flex-1 pt-8 pb-16 text-sm leading-relaxed outline-none sm:pt-14">
         <div className="max-w-[75ch]">
-          <p className="text-xs text-muted">
-            <Link className={`tap ${TEXT_LINK}`} href={competitionPath(locale)}>
-              {text.back}
-            </Link>
-          </p>
-          <h1 className="mt-4 text-xl leading-snug font-semibold text-balance sm:text-3xl">{spec.name[locale]}</h1>
+          <nav aria-label={text.breadcrumbLabel} className="text-xs text-muted">
+            <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <li>
+                <Link className={`tap ${TEXT_LINK}`} href={PATHS.home[locale]}>
+                  {SITE.name}
+                </Link>
+              </li>
+              <li aria-hidden>/</li>
+              <li>
+                <Link className={`tap ${TEXT_LINK}`} href={competitionPath(locale)}>
+                  {text.competitions}
+                </Link>
+              </li>
+              <li aria-hidden>/</li>
+              <li aria-current="page" className="text-foreground">
+                {spec.short}
+              </li>
+            </ol>
+          </nav>
+          <h1 className="mt-4 text-xl leading-snug font-semibold text-balance sm:text-3xl">{spec.heading[locale]}</h1>
           <p className="mt-3 text-pretty text-muted">{spec.subtitle[locale]}</p>
           <p className="mt-2 text-xs text-muted">{released ? text.dated(released) : text.fallbackDated}</p>
 
@@ -508,14 +522,6 @@ export function CompetitionHubPage({ locale, spec }: { locale: Locale; spec: Com
                 </tbody>
               </table>
             </div>
-
-            {standingsQuestion && hub.standings.totalEvents > hub.standings.editions.length && (
-              <p className="text-xs">
-                <a className={`tap ${TEXT_LINK}`} href={questionPath(PATHS.home[locale], standingsQuestion)} rel="nofollow">
-                  {text.standings.fullLink}
-                </a>
-              </p>
-            )}
           </section>
         )}
 

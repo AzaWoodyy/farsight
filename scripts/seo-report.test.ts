@@ -75,7 +75,7 @@ describe("GSC request and aggregation", () => {
       { rows: [{ keys: [], clicks: 100, impressions: 1600, ctr: 0.0625, position: 9.0 }] },
       { rows: [{ keys: [], clicks: 30, impressions: 500, ctr: 0.06 }] },
       { rows: [{ keys: [], clicks: 20, impressions: 400, ctr: 0.05 }] },
-      { page: [], country: [], device: [], date: [] },
+      { page: [], query: [], country: [], device: [], date: [] },
       { page: [], country: [], device: [], date: [] },
     );
 
@@ -154,11 +154,15 @@ describe("GSC request and aggregation", () => {
 
     const gscBodies = calls.flatMap((c) => (c.url.includes("searchAnalytics/query") ? [JSON.parse(c.body)] : []));
     const aiBreakdownCalls = gscBodies.filter((b) => b.scope === "generativeAi" && b.dimensions);
+    const overallQueryCalls = gscBodies.filter((b) => b.scope === "overall" && b.dimensions?.includes("query"));
+    const aiQueryCalls = gscBodies.filter((b) => b.scope === "generativeAi" && b.dimensions?.includes("query"));
     const prevDateCalls = gscBodies.filter((b) => b.dimensions?.includes("date") && b.startDate === windows.previous.startDate);
 
     expect(aiBreakdownCalls).toEqual([]);
+    expect(overallQueryCalls).toHaveLength(2);
+    expect(aiQueryCalls).toEqual([]);
     expect(prevDateCalls).toEqual([]);
-    expect(gscBodies.some((b) => b.dimensions?.includes("query"))).toBe(false);
+    expect(section.breakdowns.overall.query).toHaveLength(1);
   });
 
   test("returns skipped with setup hint when credentials are missing", async () => {
@@ -226,8 +230,10 @@ describe("GSC request and aggregation", () => {
     expect(section.status).toBe("ok");
 
     const dateQueries = queries.filter((q) => q.dimensions?.includes("date"));
+    const aiQueryCalls = queries.filter((q) => q.scope === "generativeAi" && q.dimensions?.includes("query"));
 
     expect(dateQueries).toHaveLength(2);
+    expect(aiQueryCalls).toEqual([]);
     expect(dateQueries.map((q) => ({ scope: q.scope, rowLimit: q.rowLimit }))).toEqual([
       { scope: "overall", rowLimit: 180 },
       { scope: "generativeAi", rowLimit: 180 },
@@ -606,6 +612,20 @@ describe("markdown rendering", () => {
       { rows: [] },
       {
         page: [],
+        query: [
+          {
+            key: "farsight lol",
+            current: { clicks: 12, impressions: 90, ctr: 12 / 90, position: 4.2 },
+            previous: { clicks: 10, impressions: 80, ctr: 0.125, position: 5.0 },
+            delta: { clicks: 2, clicksPct: 20, impressions: 10, impressionsPct: 12.5, ctrPp: 0.83, position: -0.8 },
+          },
+          {
+            key: "lck winners list",
+            current: { clicks: 0, impressions: 45, ctr: 0, position: 13.4 },
+            previous: { clicks: 0, impressions: 20, ctr: 0, position: 16.0 },
+            delta: { clicks: 0, clicksPct: null, impressions: 25, impressionsPct: 125, ctrPp: 0, position: -2.6 },
+          },
+        ],
         country: [],
         device: [],
         date: [{ date: "2026-12-28", clicks: 12, impressions: 200, ctr: 0.06, position: 5.5 }],
@@ -627,8 +647,52 @@ describe("markdown rendering", () => {
     expect(md).toContain("Never sum them");
     expect(md).toContain("below Google's reporting threshold");
     expect(md).toContain("Regular (derived: overall - AI)");
+    expect(md).toContain("### Overall top queries");
+    expect(md).toContain("| farsight lol |");
+    expect(md).toContain("### Overall page-2 queries (position 10-20)");
+    expect(md).toContain("| lck winners list | 0 (0) | 45 (+25) | 0.00% | 13.4 |");
     expect(md).toContain("| Date | Clicks | Impressions | CTR | Position |");
     expect(md).toContain("| 2026-12-28 | 12 | 200 | 6.00% | 5.5 |");
     expect(md).not.toContain("12 (+12)");
+  });
+
+  test("never prints raw GSC query strings to stdout", async () => {
+    const outDir = makeTempDir("seo-gsc-stdout-");
+    const stdoutLines: string[] = [];
+
+    const mockFetch: FetchLike = async (_input, init) => {
+      const req = JSON.parse(String(init?.body ?? "{}"));
+
+      if (req.scope === "generativeAi") return new Response(JSON.stringify({}), { status: 200 });
+
+      if (req.dimensions?.includes("query")) {
+        return new Response(
+          JSON.stringify({ rows: [{ keys: ["private visitor search phrase"], clicks: 3, impressions: 50, ctr: 0.06, position: 12.1 }] }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ rows: [{ keys: req.dimensions ? ["https://example.test/"] : [], clicks: 3, impressions: 50, ctr: 0.06, position: 12.1 }] }),
+        { status: 200 },
+      );
+    };
+
+    const code = await runSeoReport(["--no-checks", "--site=https://example.test", `--out=${outDir}`], {
+      now: new Date("2026-12-31T12:00:00Z"),
+      fetchImpl: mockFetch,
+      envFiles: [],
+      baseEnv: { GSC_SITE_URL: "https://example.test/", GSC_ACCESS_TOKEN: "token" },
+      stdout: (line) => stdoutLines.push(line),
+      stderr: () => {},
+    });
+
+    const stdoutText = stdoutLines.join("\n");
+    const writtenMd = readFileSync(join(outDir, "report-2026-12-31.md"), "utf8");
+
+    expect(code).toBe(0);
+    expect(stdoutText).not.toContain("private visitor search phrase");
+    expect(JSON.parse(stdoutText).gsc.overallQueries).toBe(1);
+    expect(writtenMd).toContain("private visitor search phrase");
   });
 });

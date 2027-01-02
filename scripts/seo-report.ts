@@ -128,6 +128,7 @@ export async function runSeoReport(args: readonly string[], deps: SeoReportDeps 
         ? {
             status: "ok",
             overallPages: gsc.breakdowns.overall.page.length,
+            overallQueries: gsc.breakdowns.overall.query.length,
             generativeAiEmpty: gsc.generativeAi.empty,
             generativeAiPages: gsc.breakdowns.generativeAi.page.length,
           }

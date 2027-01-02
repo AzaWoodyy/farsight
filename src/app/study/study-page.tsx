@@ -1,7 +1,7 @@
 import { pageJsonLdScript } from "../brand/json-ld";
 import { ContentPage } from "../content-page";
 import type { Locale } from "../i18n/locales";
-import { STUDY, studyContent } from "./content";
+import { STUDY, STUDY_PUBLISHED, studyContent } from "./content";
 import { readStudyData } from "./data";
 
 export function StudyPage({ locale }: { locale: Locale }) {
@@ -15,6 +15,7 @@ export function StudyPage({ locale }: { locale: Locale }) {
     page: "study",
     title,
     description,
+    datePublished: STUDY_PUBLISHED,
     dateModified: data?.releaseDay ?? undefined,
     article: true,
   });

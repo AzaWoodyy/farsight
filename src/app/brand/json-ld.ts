@@ -4,7 +4,7 @@ import { type Locale, type PageKey, PATHS, PUBLIC_LOCALES } from "../i18n/locale
 import { SHELL } from "../i18n/shell";
 import { absoluteUrl, SITE } from "./site";
 
-const PERSON_ID = "https://enzoneault.dev/#person";
+const PERSON_ID = "https://www.enzoneault.dev/#person";
 const WEBSITE_ID = `${SITE.url}/#website`;
 const appId = (locale: Locale) => `${SITE.url}/#app-${locale}`;
 const howPageId = (locale: Locale) => `${absoluteUrl(PATHS.how[locale])}#webpage`;
@@ -14,7 +14,7 @@ const authorNode = {
   "@id": PERSON_ID,
   name: "Enzo Neault",
   url: "https://www.enzoneault.dev",
-  sameAs: ["https://github.com/AzaWoodyy"],
+  sameAs: ["https://github.com/AzaWoodyy", "https://www.linkedin.com/in/enzoneault"],
 };
 
 const authorRef = { "@id": PERSON_ID };
@@ -151,13 +151,15 @@ export type PageJsonLdInput = {
   page: PageKey;
   title: string;
   description: string;
+  datePublished?: string;
   dateModified?: string;
   article?: boolean;
 };
 
-const pageJsonLd = ({ locale, page, title, description, dateModified, article = false }: PageJsonLdInput) => {
+const pageJsonLd = ({ locale, page, title, description, datePublished, dateModified, article = false }: PageJsonLdInput) => {
   const url = absoluteUrl(PATHS[page][locale]);
   const homeUrl = absoluteUrl(PATHS.home[locale]);
+  const imageUrl = absoluteUrl("/en/opengraph-image");
 
   const webPage = {
     "@type": "WebPage",
@@ -182,6 +184,7 @@ const pageJsonLd = ({ locale, page, title, description, dateModified, article = 
     headline: title,
     description,
     url,
+    image: imageUrl,
     inLanguage: locale,
     mainEntityOfPage: { "@id": `${url}#webpage` },
     isPartOf: { "@id": WEBSITE_ID },
@@ -189,6 +192,7 @@ const pageJsonLd = ({ locale, page, title, description, dateModified, article = 
     publisher: authorRef,
     about: gameNode,
     isBasedOn: leaguepediaDataset(locale),
+    datePublished,
     dateModified,
   };
 

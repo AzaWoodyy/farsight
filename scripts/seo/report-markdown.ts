@@ -150,8 +150,14 @@ function gscMarkdown(gsc: GscSection): string[] {
     lines.push("No `generativeAi` rows were returned (impressions are likely below Google's reporting threshold).", "");
   }
 
+  const pageTwoQueries = gsc.breakdowns.overall.query
+    .filter((row) => row.current.impressions > 0 && row.current.position !== null && row.current.position >= 10 && row.current.position <= 20)
+    .sort((a, b) => b.current.impressions - a.current.impressions || (a.current.position ?? 99) - (b.current.position ?? 99));
+
   lines.push(
     ...dimensionTable("Overall top pages", gsc.breakdowns.overall.page, 20, true),
+    ...dimensionTable("Overall top queries", gsc.breakdowns.overall.query, 30, true),
+    ...dimensionTable("Overall page-2 queries (position 10-20)", pageTwoQueries, 20, true),
     ...dimensionTable("Overall top countries", gsc.breakdowns.overall.country, 10, true),
     ...dimensionTable("Overall by device", gsc.breakdowns.overall.device, 10, true),
     ...dailyTable("Overall daily series (latest 14 days)", gsc.breakdowns.overall.date, 14, true),
