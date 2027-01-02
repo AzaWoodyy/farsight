@@ -13,6 +13,8 @@ type GraphNode = {
   name?: string;
   headline?: string;
   description?: string;
+  image?: string;
+  datePublished?: string;
   dateModified?: string;
   inLanguage?: string | string[];
   alternateName?: string[];
@@ -46,10 +48,11 @@ test("home descriptions keep LoL and stay single-sentence under 150 characters",
   }
 });
 
-test("compare and study descriptions stay under 150 characters", () => {
+test("compare and study descriptions stay under 150 characters and study meta titles stay concise", () => {
   for (const locale of LOCALES) {
     expect(COMPARE[locale].description.length).toBeLessThan(150);
     expect(STUDY[locale].description.length).toBeLessThan(150);
+    expect(STUDY[locale].metaTitle.length).toBeLessThan(52);
   }
 });
 
@@ -65,14 +68,14 @@ test("home JSON-LD deduplicates Person, separates locale app ids and disambiguat
     expect(raw).not.toContain("FAQPage");
     expect(raw).not.toContain("SearchAction");
     expect(persons).toHaveLength(1);
-    expect(persons[0]?.["@id"]).toBe("https://enzoneault.dev/#person");
-    expect(persons[0]?.sameAs).toEqual(["https://github.com/AzaWoodyy"]);
+    expect(persons[0]?.["@id"]).toBe("https://www.enzoneault.dev/#person");
+    expect(persons[0]?.sameAs).toEqual(["https://github.com/AzaWoodyy", "https://www.linkedin.com/in/enzoneault"]);
     expect(website?.inLanguage).toEqual(["fr", "en"]);
     expect(website?.alternateName).toContain("Farsight LoL");
     expect(website?.alternateName).toContain("askfarsight.com");
-    expect(website?.author).toEqual({ "@id": "https://enzoneault.dev/#person" });
+    expect(website?.author).toEqual({ "@id": "https://www.enzoneault.dev/#person" });
     expect(app?.["@id"]).toBe(`https://askfarsight.com/#app-${locale}`);
-    expect(app?.author).toEqual({ "@id": "https://enzoneault.dev/#person" });
+    expect(app?.author).toEqual({ "@id": "https://www.enzoneault.dev/#person" });
     expect(app?.disambiguatingDescription).toContain("Farsight Alteration");
     expect(app?.featureList?.length).toBeGreaterThanOrEqual(4);
     expect(app?.softwareHelp?.["@type"]).toBe("WebPage");
@@ -148,6 +151,7 @@ test("compare and study JSON-LD link nodes, omit unset dateModified and escape <
       page: "study",
       title: "Study <title>",
       description: "Win rates",
+      datePublished: "2027-01-01",
       article: true,
     });
 
@@ -162,7 +166,7 @@ test("compare and study JSON-LD link nodes, omit unset dateModified and escape <
     expect(studyRaw).not.toContain("FAQPage");
     expect(studyRaw).not.toContain("SearchAction");
     expect(studyDoc["@graph"].map((n) => n["@type"])).toEqual(["Person", "WebPage", "BreadcrumbList", "Article"]);
-    expect(person?.["@id"]).toBe("https://enzoneault.dev/#person");
+    expect(person?.["@id"]).toBe("https://www.enzoneault.dev/#person");
     expect(studyPage?.["@id"]).toBe(`${studyUrl}#webpage`);
     expect(studyPage?.dateModified).toBeUndefined();
     expect(studyRaw).not.toContain("dateModified");
@@ -173,11 +177,13 @@ test("compare and study JSON-LD link nodes, omit unset dateModified and escape <
     expect(article?.["@id"]).toBe(`${studyUrl}#article`);
     expect(article?.headline).toBe("Study <title>");
     expect(article?.url).toBe(studyUrl);
+    expect(article?.image).toBe(absoluteUrl(locale === "fr" ? "/opengraph-image" : "/en/opengraph-image"));
+    expect(article?.datePublished).toBe("2027-01-01");
     expect(article?.inLanguage).toBe(locale);
     expect(article?.mainEntityOfPage).toEqual({ "@id": `${studyUrl}#webpage` });
     expect(article?.isPartOf).toEqual({ "@id": "https://askfarsight.com/#website" });
-    expect(article?.author).toEqual({ "@id": "https://enzoneault.dev/#person" });
-    expect(article?.publisher).toEqual({ "@id": "https://enzoneault.dev/#person" });
+    expect(article?.author).toEqual({ "@id": "https://www.enzoneault.dev/#person" });
+    expect(article?.publisher).toEqual({ "@id": "https://www.enzoneault.dev/#person" });
     expect(article?.about?.name).toBe("League of Legends");
     expect(article?.isBasedOn?.name).toBe("Leaguepedia");
   }

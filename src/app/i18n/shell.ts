@@ -24,6 +24,7 @@ const fr = {
     compare: "Comparatif",
     study: "Étude des données",
     legal: "Mentions légales et confidentialité",
+    source: "Code source (GitHub)",
   },
   share: {
     questions: ["Faker contre Chovy", "Stats d'Azir aux Worlds 2025", "Champions les plus bannis en LCK 2025"],
@@ -115,6 +116,7 @@ const en: Shell = {
     compare: "Compare tools",
     study: "Data study",
     legal: "Legal notice and privacy",
+    source: "Source code (GitHub)",
   },
   share: {
     questions: ["Faker vs Chovy", "Azir stats at Worlds 2025", "Most banned champions in LCK 2025"],

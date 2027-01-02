@@ -14,9 +14,12 @@ import type { EraKey, FirstObjectiveKey, GoldBucketKey, SoulKind, StudyData } fr
 const LEAGUEPEDIA_URL = "https://lol.fandom.com";
 const LEAGUE_COUNT = LEAGUES.length;
 
-export const STUDY: Record<Locale, { title: string; description: string; trail: string; toc: string }> = {
+export const STUDY_PUBLISHED = "2027-01-01";
+
+export const STUDY: Record<Locale, { title: string; metaTitle: string; description: string; trail: string; toc: string }> = {
   fr: {
     title: "Côté bleu, dragons et or à 15 minutes : les taux de victoire en LoL pro",
+    metaTitle: "Côté bleu, dragons et or à 15 min en LoL pro",
     description:
       "Taux de victoire mesurés sur les parties pros LoL de Farsight : côté bleu/rouge, âmes du dragon, ancestral, or à 15 min et premiers objectifs.",
     trail: "étude",
@@ -24,6 +27,7 @@ export const STUDY: Record<Locale, { title: string; description: string; trail: 
   },
   en: {
     title: "Blue side, dragons and gold at 15 minutes: win rates in pro LoL",
+    metaTitle: "Blue side, dragons and gold at 15 min in pro LoL",
     description:
       "Measured win rates across pro LoL games in Farsight: blue vs red side, dragon souls, Elder Dragon, gold leads at 15 min and first objectives.",
     trail: "study",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SITE } from "./brand/site";
 import { LanguageArrival } from "./i18n/language-arrival";
 import { type Locale, PATHS } from "./i18n/locales";
 import { SHELL } from "./i18n/shell";
@@ -63,6 +64,9 @@ export function SiteFooter({ locale }: { locale: Locale }) {
         <Link className={`tap ${TEXT_LINK}`} href={PATHS.legal[locale]}>
           {footer.legal}
         </Link>
+        <a className={`tap ${TEXT_LINK}`} href={SITE.repo} target="_blank" rel="noreferrer">
+          {footer.source}
+        </a>
       </p>
       <LanguageArrival />
     </footer>
