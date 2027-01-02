@@ -1,18 +1,25 @@
 # Farsight
 
-Un agent de recherche sur l’esport League of Legends (LoL), disponible sur [askfarsight.com](https://askfarsight.com).
+Open-source natural-language research agent for professional League of Legends (LoL) esports statistics, live at [askfarsight.com](https://askfarsight.com/en) ([version française](https://askfarsight.com)).
 
-Pose une question comme « Résultats de Chovy à tous les Worlds », « T1 contre Gen.G en LCK » ou « Qui prend le plus souvent le premier dragon au MSI 2023 ? ». L’interface montre quatre étapes : compréhension des noms et alias, construction d’une requête, exécution avec correction éventuelle, puis tableau triable, synthèse et liens vers les sources. Une timeline montre aussi l’or et les événements d’une partie lorsque la source existe. Chaque réponse a une adresse (`/?q=…`) : collée dans un chat, elle s’affiche avec le titre de la réponse et une image de ses chiffres, calculés sans le modèle.
+Free, ad-free and no account required. Ask a question in English or French such as [Chovy's results at every Worlds](https://askfarsight.com/en?q=Chovy%27s+results+at+every+Worlds), [Faker vs Chovy](https://askfarsight.com/en?q=Faker+vs+Chovy) or [Azir stats at Worlds 2025](https://askfarsight.com/en?q=Azir+stats+at+Worlds+2025). The interface shows four steps: resolving entities and aliases, building a guarded query, executing with self-correction on empty or failing queries, and formatting a sortable table, one-sentence summary and links to Leaguepedia source pages. A game timeline also plots minute-by-minute gold and objectives when Riot game files exist. Every answer has a shareable URL (`/?q=...` or `/en?q=...`) that renders server-side with a summary card computed without the LLM.
+
+## Key pages
+
+- [Competition hubs](https://askfarsight.com/en/competitions): full title history, champion meta, single-game records and dragon stats for Worlds, MSI, First Stand, EWC, LCK, LEC, LPL, LCS, LFL and EMEA Masters
+- [Win-rate study](https://askfarsight.com/en/study): measured win rates for blue vs red side, dragon souls, Elder Dragon, gold leads at 15 minutes and first objectives
+- [Tool comparison](https://askfarsight.com/en/compare): factual comparison of Farsight with Leaguepedia, Liquipedia, gol.gg, Oracle's Elixir, DPM.lol and Bo3.gg
+- [How it works](https://askfarsight.com/en/how-it-works): pipeline architecture, coverage and data limits
 
 ## Stack
 
-Next.js App Router et React, TypeScript, AI SDK 7 avec OpenRouter, Postgres (Neon en production) et Node **26** sur Vercel. Bun gère les dépendances et les scripts locaux. Langfuse est facultatif ; Cloudflare R2 conserve les JSON Riot utilisés pour les timelines.
+Next.js App Router and React, TypeScript, AI SDK 7 with OpenRouter, Postgres (Neon in production) and Node **26** on Vercel. Bun manages dependencies and local scripts. Langfuse is optional; Cloudflare R2 stores the raw Riot game JSON used for timelines.
 
-Les questions courantes passent par des outils SQL typés et paramétrés. Le modèle intervient lorsque les règles ne suffisent pas. Le SQL généré passe d’abord une passe statique (un seul SELECT, tables et colonnes en liste blanche, aucune fonction serveur, un `LIMIT` imposé), puis la base elle-même : une transaction `READ ONLY` sous le rôle `farsight_sql`, qui ne lit que les vues `v_*`, avec un `statement_timeout` de 4 secondes et des limites de lignes et d’octets. Les réponses en erreur et les données absentes ont des messages distincts.
+Common questions run through typed, parameterized SQL tools. The language model steps in only when deterministic rules do not cover the question. Generated SQL goes through a static guard (single `SELECT`, allow-listed views and columns, no server functions, forced `LIMIT`), then runs in Postgres inside a `READ ONLY` transaction as `farsight_sql` (which can read only the `v_*` views) under a 4-second `statement_timeout` with server-side row and byte caps. Errors and missing data return distinct messages.
 
-## Lancer en local
+## Run locally
 
-Installer la version de Bun indiquée dans `package.json`, Node 26, `zstd`, `psql`, `gh` connecté et Docker (ou un serveur Postgres 18), puis :
+Install the Bun version pinned in `package.json`, Node 26, `zstd`, `psql`, authenticated `gh`, and Docker (or a local Postgres 18 server), then run:
 
 ```sh
 bun install --frozen-lockfile
@@ -27,52 +34,60 @@ export DATABASE_URL=postgres://farsight_app:local@localhost:5432/postgres
 bun run dev
 ```
 
-L’application lit Postgres à `DATABASE_URL`, sous le rôle en lecture seule `farsight_app`, et échoue dès la première question sans cette variable. `db:load` dérive les lignes du cache brut `data/raw` (`scripts/data/derive.ts`) et les charge : `bun scripts/ci/data.ts` y restaure le snapshot épinglé de la CI ([ci/data.json](ci/data.json)) ; `bun run data:fetch` reconstruit ce cache depuis Leaguepedia. Le reste (driver, rôles, migrations, production) est dans [docs/postgres.md](docs/postgres.md).
+The app reads Postgres at `DATABASE_URL` as the read-only role `farsight_app` and fails on the first query if unset. `db:load` derives rows from the raw cache in `data/raw` (`scripts/data/derive.ts`) and loads them: `bun scripts/ci/data.ts` restores the pinned CI snapshot ([ci/data.json](ci/data.json)); `bun run data:fetch` rebuilds the raw cache from Leaguepedia. See [docs/postgres.md](docs/postgres.md) for drivers, roles, migrations and production setup.
 
-Sans clé OpenRouter, les outils déterministes restent utilisables et le secours text-to-SQL est explicitement indisponible. Pour activer le modèle, renseigner `OPENROUTER_API_KEY` avec une clé plafonnée ; `OPENROUTER_MODEL` peut remplacer le modèle par défaut. Les valeurs restent exclusivement dans `.env` et ne doivent pas être commitées.
+Without an OpenRouter key, deterministic tools still work and the text-to-SQL fallback reports itself unavailable. To enable the model, set a capped `OPENROUTER_API_KEY`; `OPENROUTER_MODEL` overrides the default model. Keep secrets in `.env` only and never commit them.
 
-Les variables facultatives et leur rôle sont dans [.env.example](.env.example). Les trois variables `LANGFUSE_*` de connexion activent le traçage ; `FEEDBACK_SECRET` (au moins 32 caractères aléatoires) active les avis signés. Les clés `R2_READ_*` sont les seules clés R2 utilisées par l’application ; les clés d’écriture sont réservées à l’ingestion.
+Optional environment variables are documented in [.env.example](.env.example). The three `LANGFUSE_*` variables enable tracing; `FEEDBACK_SECRET` (at least 32 random characters) signs feedback submissions. The app uses read-only `R2_READ_*` keys; write keys are restricted to ingestion.
 
-## Données et sources
+## Data and sources
 
-- [Leaguepedia](https://lol.fandom.com/wiki/League_of_Legends_Esports_Wiki) fournit tournois, scoreboards, joueurs, alias, classements et liens vers les JSON Riot, sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Les réponses citent les pages concernées. La base et les fixtures dérivées de Leaguepedia conservent cette attribution et cette licence.
-- [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) fournit les noms et icônes des champions, objets et runes. League of Legends et ses éléments appartiennent à Riot Games ; ce projet indépendant n’est pas affilié à Riot Games.
-- Le périmètre exact est défini dans [leagues.ts](src/lib/domain/leagues.ts) : Worlds, MSI, First Stand et Esports World Cup (EWC), ligues majeures LCK (avec OGN Champions et la KeSPA Cup), LPL, LEC (et EU LCS) et LCS (et NA LCS), ligues LJL, PCS, VCS, LCP, LTA (North et South) et CBLOL, ligues de développement et régionales dont LCK CL, EMEA Masters (et EU Masters), LFL, LFL Div 2, et l’Espagne avec la LES (SuperLiga de 2021 à 2025, SuperLiga Orange avant) et la deuxième division de la SuperLiga. Les périodes datées qui traversent un renommage incluent les noms historiques et affichent une note.
+- [Leaguepedia](https://lol.fandom.com/wiki/League_of_Legends_Esports_Wiki) provides tournaments, scoreboards, players, aliases, standings and links to Riot game JSON under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Every answer links back to its source pages. The database and derived fixtures retain this attribution and license.
+- [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) provides champion, item and rune names and icons. League of Legends and all associated properties belong to Riot Games; this independent project is not affiliated with or endorsed by Riot Games.
+- Exact coverage is defined in [leagues.ts](src/lib/domain/leagues.ts): international tournaments (Worlds, MSI, First Stand, Esports World Cup), major leagues (LCK with OGN Champions and KeSPA Cup, LPL, LEC with EU LCS, LCS with NA LCS), regional and tier-2 leagues (LJL, PCS, VCS, LCP, LTA North and South, CBLOL, LCK CL, EMEA Masters and EU Masters, LFL, LFL Div 2, Spain's LES / SuperLiga / SuperLiga Orange and 2nd Division). Queries spanning a league rename include historical names and display a note.
 
-Le workflow quotidien « Postgres update » collecte les nouvelles données et les charge dans Neon (`db:load`) ; l’application les lit dans les cinq minutes, sans déploiement. Pour reconstruire localement depuis les sources :
+The daily "Postgres update" workflow fetches new matches and loads Neon (`db:load`); production reads updated data within five minutes without redeploying. To rebuild locally from sources:
 
 ```sh
 bun run data:fetch
 bun run db:load
 ```
 
-`data:fetch` respecte le throttle Leaguepedia et reprend depuis son cache. `bun run db:load` contrôle les lignes dérivées de ce cache puis charge Postgres. Le détail est dans [AGENTS.md](AGENTS.md), [docs/postgres.md](docs/postgres.md) et [docs/deploy.md](docs/deploy.md). Le schéma Postgres est une suite de migrations (`db/migrations/NNNN_nom.sql`), appliquées dans l’ordre avec une somme de contrôle ; une migration ne fait qu’ajouter, et la base chargée passe avant le code qui la lit. Une modification des définitions in-game exige d’incrémenter `DERIVE_VERSION` et de recalculer les résumés. Le chargement refuse de mélanger plusieurs versions.
+`data:fetch` respects the Leaguepedia throttle and resumes from disk cache. `bun run db:load` validates derived rows before loading Postgres. Full details live in [AGENTS.md](AGENTS.md), [docs/postgres.md](docs/postgres.md) and [docs/deploy.md](docs/deploy.md). Schema migrations (`db/migrations/NNNN_name.sql`) are additive and checksummed; changing in-game stat definitions requires bumping `DERIVE_VERSION` and recomputing summaries.
 
-## Vérifier une modification
+## Verify changes
 
 ```sh
 export TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/farsight_test
 bun run verify
 ```
 
-La commande lance deux parties en même temps et échoue si l’une des deux échoue : `verify:code` (lint, types, tests en ordre normal et aléatoire, build, pages sans base) et `verify:answers` (eval déterministe hors timeline). Elle demande un serveur Postgres : `TEST_DATABASE_URL` pour les tests, `DATABASE_URL` pour l’eval et le build ([docs/postgres.md](docs/postgres.md)). Pour la lancer à chaque push : `git config core.hooksPath .githooks` (optionnel ; `git push --no-verify` le saute une fois).
+`bun run verify` runs `verify:code` (lint, typecheck, normal and randomized tests, production build, database-free page checks) and `verify:answers` (deterministic eval excluding timelines) in parallel. Both require Postgres: `TEST_DATABASE_URL` for tests, `DATABASE_URL` for the eval and build ([docs/postgres.md](docs/postgres.md)). To run on every push: `git config core.hooksPath .githooks` (optional; `git push --no-verify` bypasses once).
 
-Les tests sont côté serveur. L’interface se vérifie dans l’application. L’eval lit [eval/questions.json](eval/questions.json), avec une date figée et des attentes attachées au snapshot. Les cas qui nécessitent un modèle sont signalés comme non vérifiés en mode déterministe ; les timelines demandent le JSON local ou R2 et sont exclues de la CI sans secrets. `bun run eval:candidates` propose des cas tirés des traces Langfuse de production (questions parties en SQL, pouces bas, mots non lus), dans un rapport local hors du dépôt que seul Enzo relit : rien de ce qu'un visiteur a écrit n'entre dans le dépôt ([docs/eval-candidates.md](docs/eval-candidates.md)).
+Tests run server-side. The eval reads [eval/questions.json](eval/questions.json) with a pinned date and snapshot expectations. Cases requiring an LLM are marked unverified in deterministic mode; timeline cases require local JSON or R2 and are excluded from secret-free CI. `bun run eval:candidates` proposes new eval cases from production Langfuse traces in a private local report outside the repository ([docs/eval-candidates.md](docs/eval-candidates.md)): visitor text never enters git.
 
-La CI des PR sélectionne les contrôles selon les fichiers modifiés, lance les commandes indépendantes avec deux workers et collecte chaque statut. Un chemin inconnu déclenche tous les contrôles. Les contrôles qui lisent des données chargent un Postgres hors réseau à partir du [snapshot épinglé](ci/data.json). Le cache est revérifié après restauration ; les PR ne sauvegardent pas de cache partagé. La protection de branche doit rendre `PR checks` requis ; le workflow seul n’impose pas cette protection.
+PR CI selects checks from changed paths and loads an offline Postgres from the [pinned snapshot](ci/data.json). Branch protection requires `PR checks`.
 
-## Limites et confidentialité
+## Limits and privacy
 
-La couverture dépend de Leaguepedia et n’est pas exhaustive ni en temps réel. Les statistiques in-game ne couvrent qu’une partie des matchs ; **aucune donnée Riot in-game n’est disponible pour la LPL** dans cette source. L’agent indique cette absence plutôt que de produire un chiffre. Les années antérieures à 2011 et les années futures reçoivent une réponse dédiée. Les noms homonymes peuvent nécessiter une précision et les filtres retirés lors d’une correction sont signalés.
+Coverage depends on Leaguepedia and is neither exhaustive nor live. In-game stats cover only games with Riot JSON files; **no Riot in-game data exists for the LPL** in this source. Farsight reports that gap instead of fabricating a figure. Years before 2011 and future years return an explicit message. Ambiguous names may require clarification, and relaxed filters are noted.
 
-Les questions peuvent être envoyées à OpenRouter et au fournisseur du modèle, et, si activé, à Langfuse. Le traçage masque certaines données personnelles courantes ; il ne faut pas saisir de renseignements sensibles. Aucun identifiant de visiteur ni IP n’est envoyé dans une trace. Les avis portent une signature expirante ; les compteurs de débit dans le code sont par instance et complètent les règles du pare-feu Vercel.
+Questions may be sent to OpenRouter and the model provider, and to Langfuse when enabled. Tracing masks common personal data; avoid entering personal information. No visitor ID or IP address is stored in traces. Feedback tokens carry an expiring signature, and per-instance rate limits complement Vercel firewall rules.
 
-Les contrôles de taille (`bun run size`) gardent chaque fonction serveur sous 250 Mo non compressés et vérifient qu’aucun fichier SQLite n’y est embarqué. Les quotas Hobby et le plafond de clé peuvent rendre le modèle temporairement indisponible. Les synthèses chiffrées sont conservatrices : une reformulation qui ne préserve pas le texte des faits est remplacée par la phrase déterministe.
+Bundle checks (`bun run size`) keep every server function below 250 MB uncompressed and ensure no SQLite file ships. Hobby quotas and key caps can temporarily disable the LLM fallback. Numerical summaries are conservative: any LLM wording that drops or alters measured figures falls back to the deterministic summary.
 
-## Licence
+## License
 
-Le code est sous licence [MIT](LICENSE). La police Geist Mono des images de partage (`src/app/brand/fonts`) est sous [SIL Open Font License 1.1](src/app/brand/fonts/OFL.txt). La base et les fixtures dérivées de Leaguepedia restent sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), avec attribution à Leaguepedia. Les noms et icônes de League of Legends appartiennent à Riot Games et ne sont pas couverts par ces licences.
+Code is under the [MIT license](LICENSE). The Geist Mono font used for share cards (`src/app/brand/fonts`) is under the [SIL Open Font License 1.1](src/app/brand/fonts/OFL.txt). The database and fixtures derived from Leaguepedia remain under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) with attribution to Leaguepedia. League of Legends names and icons belong to Riot Games and are excluded from these licenses.
 
 ## Audits
 
-Les [audits](docs/audits/) et le [bilan des décisions](docs/audits/cleanup.md) consignent les correctifs, exclusions et vérifications. Le regroupement physique des objets par joueur reste une optimisation de taille possible, hors de ce nettoyage.
+[docs/audits/](docs/audits/) and [docs/audits/cleanup.md](docs/audits/cleanup.md) record past audits, exclusions and verification decisions.
+
+---
+
+## Français
+
+Farsight ([askfarsight.com](https://askfarsight.com)) est un agent de recherche open source (licence MIT), gratuit, sans publicité et sans compte pour explorer les statistiques de l'esport League of Legends depuis 2011 : Worlds, MSI, First Stand, EWC, LCK, LPL, LEC, LCS, LFL, LFL Div 2 et EMEA Masters.
+
+Chaque question en français ou en anglais passe par quatre étapes visibles (compréhension des noms et alias, requête SQL typée ou générée en lecture seule, exécution avec correction éventuelle, tableau triable avec synthèse et citations Leaguepedia). Voir aussi les [fiches compétitions](https://askfarsight.com/competitions), l'[étude sur les taux de victoire](https://askfarsight.com/etude), le [comparatif des outils](https://askfarsight.com/comparatif) et [Comment Farsight fonctionne](https://askfarsight.com/comment-ca-marche).
